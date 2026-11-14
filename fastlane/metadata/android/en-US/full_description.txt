@@ -1,0 +1,28 @@
+<p>Hisaab (हिसाब, "the account") tracks your spending and income and works entirely on your phone. It has no internet permission, no ads, no trackers and no account to sign up for.</p>
+
+<p><b>Automatic, from your bank SMS (optional)</b></p>
+<ul>
+<li>Reads transaction SMS from major Indian banks and UPI apps as they arrive, and can scan your inbox once to fill in recent history.</li>
+<li>The text of bank messages is kept in the encrypted database so you can see where each transaction came from. OTPs, offers and personal messages are never kept. Your SMS inbox is never changed.</li>
+<li>Detected transactions wait for your confirmation and are not counted until you confirm them. Corrections teach Hisaab your merchants.</li>
+<li>No SMS permission? Paste a message, import an SMS backup file, or add transactions by hand.</li>
+</ul>
+
+<p><b>See where the money goes</b></p>
+<ul>
+<li>A home dashboard: spent, income and saved this month, compared with the same point last month.</li>
+<li>Insights: category breakdown, monthly trends, comparisons with your own average, and drill-downs by category and month.</li>
+<li>Monthly reports made automatically on the 1st. They are saved as snapshots that never change silently; if you edit an old transaction, Hisaab offers a new revision. Export as PDF or CSV.</li>
+<li>An optional reminder to record your income if a month has none.</li>
+</ul>
+
+<p><b>Private by design</b></p>
+<ul>
+<li>The database is encrypted with SQLCipher (AES-256), using a key protected by Android Keystore.</li>
+<li>Optional app lock with fingerprint, face or screen lock, and a setting to hide the app's content in Recents and block screenshots.</li>
+<li>Backups are files you save yourself, optionally protected with a password (AES-256-GCM). Restoring adds to what's already on the phone and never deletes anything.</li>
+</ul>
+
+<p>Categories, subcategories, accounts, transfers, refunds, search and filters, light and dark themes with optional Material You colours.</p>
+
+<p>Amounts are in Indian rupees for now.</p>

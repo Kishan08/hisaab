@@ -1,0 +1,29 @@
+# Draft build recipe for fdroiddata (metadata/app.hisaab.yml).
+Categories:
+  - Money
+License: GPL-3.0-or-later
+AuthorName: Kishan08
+SourceCode: https://github.com/Kishan08/hisaab
+IssueTracker: https://github.com/Kishan08/hisaab/issues
+
+AutoName: Hisaab
+
+RepoType: git
+Repo: https://github.com/Kishan08/hisaab.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 2
+    commit: v0.1.0
+    subdir: app
+    gradle:
+      - yes
+
+# Reproducible builds: F-Droid publishes the developer-signed APK if its own build matches.
+AllowedAPKSigningKeys: c4098aa258340a9776a786d1c226e2310d6b506c02d153cd1447723877fd4d25
+Binaries: https://github.com/Kishan08/hisaab/releases/download/v%v/hisaab-release.apk
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 2

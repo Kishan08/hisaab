@@ -1,0 +1,415 @@
+package app.hisaab.feature.transactions.editor
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hisaab.core.designsystem.theme.AmountLarge
+import app.hisaab.core.model.Account
+import app.hisaab.core.model.Category
+import app.hisaab.core.model.MoneyFormat
+import app.hisaab.core.model.PaymentMethod
+import app.hisaab.core.model.TxnType
+import app.hisaab.core.ui.AppIcons
+import app.hisaab.core.ui.ConfirmDialog
+import app.hisaab.core.ui.DatePickDialog
+import app.hisaab.core.ui.Dates
+import app.hisaab.core.ui.HisaabTopBar
+import app.hisaab.core.ui.SectionLabel
+import app.hisaab.core.ui.TimePickDialog
+import app.hisaab.core.ui.label
+import app.hisaab.core.ui.tonePair
+import app.hisaab.feature.groups.GroupPicker
+import app.hisaab.feature.groups.NewGroupDialog
+
+@Composable
+fun TransactionEditorScreen(onDone: () -> Unit, viewModel: TransactionEditorViewModel = hiltViewModel()) {
+    val ui by viewModel.state.collectAsStateWithLifecycle()
+    val e = viewModel.editor.value
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(e.done) { if (e.done) onDone() }
+    LaunchedEffect(e.message) {
+        e.message?.let { snackbar.showSnackbar(it); viewModel.messageShown() }
+    }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val form = e.form
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            HisaabTopBar(
+                title = when {
+                    e.isEdit -> "Edit transaction"
+                    form == null -> ""
+                    else -> "New ${form.type.label.lowercase()}"
+                },
+                onBack = onDone,
+                navIcon = Icons.Rounded.Close,
+                navLabel = "Discard",
+                actions = {
+                    TextButton(onClick = viewModel::save, enabled = form != null && !e.saving) { Text("Save") }
+                },
+            )
+        },
+    ) { padding ->
+        if (form == null) {
+            Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(Modifier.padding(48.dp))
+            }
+            return@Scaffold
+        }
+        EditorContent(
+            ui = ui,
+            e = e,
+            form = form,
+            viewModel = viewModel,
+            onDelete = { confirmDelete = true },
+            modifier = Modifier.padding(padding),
+        )
+    }
+
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = "Delete this transaction?",
+            message = "It will be removed from all totals. This can't be undone.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = viewModel::delete,
+            onDismiss = { confirmDelete = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditorContent(
+    ui: EditorUiState,
+    e: EditorState,
+    form: TransactionForm,
+    viewModel: TransactionEditorViewModel,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val errors = if (e.showErrors) form.errors() else emptyMap()
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
+    var newGroup by rememberSaveable { mutableStateOf(false) }
+    var newGroupError by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        // Excluded (failed/reversed, SMS only) isn't offered as a choice, but an excluded row stays editable.
+        val types = if (form.type in EditableTypes) EditableTypes else EditableTypes + form.type
+        // With large text, four labels don't fit on one row, so they go two per row.
+        val rows = if (LocalDensity.current.fontScale > 1.3f) types.chunked(2) else listOf(types)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { row ->
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    row.forEachIndexed { i, type ->
+                        SegmentedButton(
+                            selected = form.type == type,
+                            onClick = { viewModel.setType(type) },
+                            shape = SegmentedButtonDefaults.itemShape(i, row.size),
+                            icon = {},
+                        ) { Text(type.label, maxLines = 1) }
+                    }
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = form.amountText,
+            onValueChange = viewModel::setAmount,
+            label = { Text("Amount") },
+            prefix = { Text(if (form.currency == MoneyFormat.DEFAULT_CURRENCY) "₹ " else "${form.currency} ", style = AmountLarge) },
+            textStyle = AmountLarge,
+            singleLine = true,
+            isError = FormField.AMOUNT in errors,
+            supportingText = errors[FormField.AMOUNT]?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (form.type != TxnType.TRANSFER) {
+            OutlinedTextField(
+                value = form.merchant,
+                onValueChange = viewModel::setMerchant,
+                label = { Text(if (form.type == TxnType.INCOME) "From (optional)" else "Paid to (optional)") },
+                placeholder = { Text(if (form.type == TxnType.INCOME) "e.g. Employer" else "e.g. Swiggy") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (form.usesCategory) {
+            CategoryPicker(
+                categories = ui.categories,
+                selectedId = form.categoryId,
+                suggestedId = e.suggestedCategoryId,
+                error = errors[FormField.CATEGORY],
+                onSelect = viewModel::setCategory,
+            )
+        }
+
+        GroupPicker(
+            groups = ui.groups,
+            selectedId = form.groupId,
+            onSelect = viewModel::setGroup,
+            onNew = { newGroup = true; newGroupError = null },
+        )
+
+        if (form.type == TxnType.TRANSFER) {
+            AccountDropdown("From account", ui.accounts, form.accountId, allowNone = false, error = errors[FormField.ACCOUNT], onSelect = viewModel::setAccount)
+            AccountDropdown("To account", ui.accounts, form.toAccountId, allowNone = false, error = errors[FormField.TO_ACCOUNT], onSelect = viewModel::setToAccount)
+            if (ui.accounts.size < 2) {
+                Text(
+                    "Add at least two accounts in Settings › Accounts to record transfers.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            AccountDropdown(
+                label = if (form.type == TxnType.EXPENSE) "Paid from (optional)" else "Received in (optional)",
+                accounts = ui.accounts,
+                selectedId = form.accountId,
+                allowNone = true,
+                error = null,
+                onSelect = viewModel::setAccount,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("Payment method")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaymentMethod.entries.forEach { m ->
+                        FilterChip(selected = form.paymentMethod == m, onClick = { viewModel.setPaymentMethod(m) }, label = { Text(m.label) })
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("When")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = { pickDate = true },
+                    label = { Text(Dates.day(form.date, ui.today)) },
+                    leadingIcon = { Icon(Icons.Outlined.CalendarToday, contentDescription = null, Modifier.size(18.dp)) },
+                )
+                AssistChip(
+                    onClick = { pickTime = true },
+                    label = { Text(Dates.time(form.time)) },
+                    leadingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null, Modifier.size(18.dp)) },
+                )
+            }
+        }
+
+        if (form.type == TxnType.INCOME) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = form.countInNextMonth, role = Role.Switch, onValueChange = viewModel::setCountInNextMonth),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text("Count in next month", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "For salary paid early, e.g. on the 31st for next month. Counted in ${Dates.month(form.attributedMonth())}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = form.countInNextMonth, onCheckedChange = null)
+            }
+        }
+
+        OutlinedTextField(
+            value = form.notes,
+            onValueChange = viewModel::setNotes,
+            label = { Text("Notes (optional)") },
+            minLines = 2,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Button(onClick = viewModel::save, enabled = !e.saving, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Text(if (e.isEdit) "Save changes" else "Save ${form.type.label.lowercase()}")
+        }
+        if (e.isEdit) {
+            OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.size(8.dp))
+                Text("Delete transaction", color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+
+    if (pickDate) DatePickDialog(form.date, onPick = viewModel::setDate, onDismiss = { pickDate = false })
+    if (pickTime) TimePickDialog(form.time, onPick = viewModel::setTime, onDismiss = { pickTime = false })
+    if (newGroup) {
+        NewGroupDialog(
+            error = newGroupError,
+            onCreate = { name, icon, color ->
+                viewModel.createGroup(name, icon, color) { err -> if (err == null) newGroup = false else newGroupError = err }
+            },
+            onDismiss = { newGroup = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CategoryPicker(
+    categories: List<Category>,
+    selectedId: Long?,
+    suggestedId: Long?,
+    error: String?,
+    onSelect: (Long) -> Unit,
+) {
+    val parents = categories.filter { it.parentId == null }
+    val selected = categories.firstOrNull { it.id == selectedId }
+    // Show the subcategories of the chosen parent (or of the chosen subcategory's parent).
+    val openParentId = selected?.parentId ?: selected?.id
+    val children = categories.filter { it.parentId != null && it.parentId == openParentId }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel("Category", Modifier.weight(1f))
+            if (suggestedId != null && suggestedId == selectedId) {
+                Text("Suggested from merchant", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            parents.forEach { c -> CategoryChip(c, selected = c.id == selectedId || c.id == selected?.parentId, onClick = { onSelect(c.id) }) }
+        }
+        if (children.isNotEmpty()) {
+            Text("Subcategory", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                children.forEach { c -> CategoryChip(c, selected = c.id == selectedId, onClick = { onSelect(c.id) }) }
+            }
+        }
+        if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+}
+
+@Composable
+private fun CategoryChip(c: Category, selected: Boolean, onClick: () -> Unit) {
+    val tone = tonePair(c.color)
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(c.name) },
+        leadingIcon = { Icon(AppIcons.forKey(c.icon), contentDescription = null, tint = tone.content, modifier = Modifier.size(18.dp)) },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AccountDropdown(
+    label: String,
+    accounts: List<Account>,
+    selectedId: Long?,
+    allowNone: Boolean,
+    error: String?,
+    onSelect: (Long?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = accounts.firstOrNull { it.id == selectedId }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = selected?.let(::accountLabel) ?: if (allowNone) "None" else "",
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (allowNone) DropdownMenuItem(text = { Text("None") }, onClick = { onSelect(null); expanded = false })
+            accounts.forEach { a ->
+                DropdownMenuItem(
+                    text = { Text(accountLabel(a)) },
+                    leadingIcon = { Icon(AppIcons.forAccountType(a.type), contentDescription = null) },
+                    onClick = { onSelect(a.id); expanded = false },
+                )
+            }
+            if (accounts.isEmpty()) {
+                DropdownMenuItem(text = { Text("No accounts yet. Add one in Settings") }, onClick = { expanded = false }, enabled = false)
+            }
+        }
+    }
+}
+
+internal fun accountLabel(a: Account) = buildString {
+    append(a.name)
+    a.maskLast4?.let { append(" ••").append(it) }
+    if (a.isArchived) append(" (archived)")
+}

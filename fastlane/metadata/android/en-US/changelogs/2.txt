@@ -1,0 +1,7 @@
+First release.
+• Track spending and income by hand or from bank SMS; nothing leaves the phone
+• Live SMS reading with notifications to confirm or ignore
+• Groups: keep related transactions together, like a shopping trip or a card bill
+• Dashboard, insights and monthly reports with PDF/CSV export
+• Income reminder
+• Encrypted database, app lock, password-protected backups

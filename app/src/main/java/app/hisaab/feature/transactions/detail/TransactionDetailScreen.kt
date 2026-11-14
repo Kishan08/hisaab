@@ -1,0 +1,251 @@
+package app.hisaab.feature.transactions.detail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import app.hisaab.core.designsystem.component.HisaabTile
+import app.hisaab.core.designsystem.theme.AmountLarge
+import app.hisaab.core.designsystem.theme.HisaabThemeExt
+import app.hisaab.core.model.Transaction
+import app.hisaab.core.model.TxnSource
+import app.hisaab.core.model.TxnStatus
+import app.hisaab.core.model.TxnType
+import app.hisaab.core.ui.CategoryBadge
+import app.hisaab.core.ui.ConfirmDialog
+import app.hisaab.core.ui.Dates
+import app.hisaab.core.ui.DetailLine
+import app.hisaab.core.ui.HisaabTopBar
+import app.hisaab.core.ui.Lookups
+import app.hisaab.core.ui.Tag
+import app.hisaab.core.ui.label
+import app.hisaab.core.ui.signedAmount
+import app.hisaab.domain.repository.AccountRepository
+import app.hisaab.domain.repository.CategoryRepository
+import app.hisaab.domain.repository.TransactionRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
+
+data class DetailUiState(
+    val loading: Boolean = true,
+    val transaction: Transaction? = null,
+    val lookups: Lookups = Lookups(),
+    val today: LocalDate = LocalDate.MIN,
+    val deleted: Boolean = false,
+    /** Text of the SMS this came from, when it was kept. */
+    val smsText: String? = null,
+)
+
+@HiltViewModel
+class TransactionDetailViewModel @Inject constructor(
+    savedState: SavedStateHandle,
+    private val transactions: TransactionRepository,
+    categories: CategoryRepository,
+    accounts: AccountRepository,
+    clock: Clock,
+    db: app.hisaab.data.database.HisaabDatabase,
+) : ViewModel() {
+    private val id: Long = savedState.get<Long>("id") ?: 0L
+    private val deleted = MutableStateFlow(false)
+
+    private val smsText = transactions.observe(id)
+        .map { it?.smsFingerprint }
+        .distinctUntilChanged()
+        .map { fp -> fp?.let { db.smsLogDao().find(it)?.body } }
+
+    val state: StateFlow<DetailUiState> = combine(
+        transactions.observe(id),
+        categories.observeAll(),
+        accounts.observeAll(includeArchived = true),
+        deleted,
+        smsText,
+    ) { t, cats, accts, gone, text ->
+        DetailUiState(false, t, Lookups.of(cats, accts), LocalDate.now(clock), deleted = gone || t == null, smsText = text)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
+
+    fun confirm() = viewModelScope.launch { transactions.confirm(id) }
+    fun ignore() = viewModelScope.launch { transactions.ignore(id) }
+    fun delete() = viewModelScope.launch {
+        transactions.delete(id)
+        deleted.value = true
+    }
+}
+
+@Composable
+fun TransactionDetailScreen(
+    onBack: () -> Unit,
+    onEdit: (Long) -> Unit,
+    viewModel: TransactionDetailViewModel = hiltViewModel(),
+) {
+    val ui by viewModel.state.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.loading, ui.deleted) { if (!ui.loading && ui.deleted) onBack() }
+    val t = ui.transaction
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            HisaabTopBar(
+                title = "Transaction",
+                onBack = onBack,
+                actions = {
+                    if (t != null) {
+                        IconButton(onClick = { onEdit(t.id) }) { Icon(Icons.Outlined.Edit, contentDescription = "Edit") }
+                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete") }
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        if (t == null) return@Scaffold
+        DetailContent(t, ui, viewModel, Modifier.padding(padding))
+    }
+
+    if (confirmDelete) {
+        ConfirmDialog(
+            title = "Delete this transaction?",
+            message = "It will be removed from all totals. This can't be undone.",
+            confirmLabel = "Delete",
+            destructive = true,
+            onConfirm = viewModel::delete,
+            onDismiss = { confirmDelete = false },
+        )
+    }
+}
+
+@Composable
+private fun DetailContent(t: Transaction, ui: DetailUiState, viewModel: TransactionDetailViewModel, modifier: Modifier) {
+    val lookups = ui.lookups
+    val c = HisaabThemeExt.colors
+    val local = t.occurredAt.atZone(t.zoneId)
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (t.status == TxnStatus.UNVERIFIED) {
+            HisaabTile(Modifier.fillMaxWidth(), containerColor = c.warningTone.container, contentColor = c.warningTone.content) {
+                Text("Is this right?", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "It isn't counted in your totals until you confirm it.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { viewModel.confirm() }) { Text("Confirm") }
+                    OutlinedButton(onClick = { viewModel.ignore() }) { Text("Ignore") }
+                }
+            }
+        }
+
+        HisaabTile(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                CategoryBadge(lookups.category(t.categoryId), t.type, size = 52)
+                Column(Modifier.weight(1f)) {
+                    Text(lookups.title(t), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "${Dates.day(local.toLocalDate(), ui.today)}, ${Dates.time(local.toLocalTime())}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            val amount = signedAmount(t.type, t.amount, t.currency, muted = t.status == TxnStatus.IGNORED)
+            Text(amount.text, style = AmountLarge, color = amount.color, modifier = Modifier.padding(top = 14.dp))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val sourceTone = if (t.source == TxnSource.SMS) c.tone(app.hisaab.core.designsystem.theme.CategoryTone.BLUE)
+                else c.tone(app.hisaab.core.designsystem.theme.CategoryTone.SLATE)
+                Tag(t.source.label, sourceTone.container, sourceTone.content)
+                when (t.status) {
+                    TxnStatus.UNVERIFIED -> Tag(t.status.label, c.warningTone.container, c.warningTone.content)
+                    TxnStatus.IGNORED -> Tag(t.status.label, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
+                    TxnStatus.VERIFIED -> Unit
+                }
+            }
+        }
+
+        HisaabTile(Modifier.fillMaxWidth()) {
+            DetailLine("Type", t.type.label)
+            if (t.type == TxnType.TRANSFER) {
+                DetailLine("From", lookups.account(t.accountId)?.name ?: "—")
+                DetailLine("To", lookups.account(t.toAccountId)?.name ?: "—")
+            } else {
+                DetailLine("Category", lookups.categoryPath(t.categoryId) ?: "—")
+                DetailLine(if (t.type == TxnType.INCOME) "Received in" else "Account", lookups.account(t.accountId)?.name ?: "—")
+                DetailLine("Payment method", t.paymentMethod.label)
+            }
+            if (t.attributedMonth != java.time.YearMonth.from(local)) {
+                DetailLine("Counted in", Dates.month(t.attributedMonth))
+            }
+            if (t.status == TxnStatus.IGNORED) {
+                HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ignored, so it isn't counted.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = { viewModel.confirm() }) { Text("Count it") }
+                }
+            }
+        }
+
+        if (t.notes != null || t.smsSender != null || t.upiRef != null || t.bankRef != null) {
+            HisaabTile(Modifier.fillMaxWidth()) {
+                t.notes?.let { DetailLine("Notes", it) }
+                t.smsSender?.let { DetailLine("SMS sender", it) }
+                t.upiRef?.let { DetailLine("UPI ref", it) }
+                t.bankRef?.let { DetailLine("Bank ref", it) }
+            }
+        }
+
+        ui.smsText?.let { text ->
+            HisaabTile(Modifier.fillMaxWidth()) {
+                Text("Original SMS", style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}

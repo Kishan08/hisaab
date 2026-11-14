@@ -1,0 +1,1 @@
+Private, offline expense tracker that reads your bank SMS. No internet, no ads.

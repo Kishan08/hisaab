@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hisaab mark: a chat bubble holding a rupee sign, for bank SMS turned into entries. Fits the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#5B4BDB"
+        android:pathData="M40,31h28a10,10 0,0 1,10 10v18a10,10 0,0 1,-10 10h-18l-11,9 2,-9.5a10,10 0,0 1,-11 -9.5v-18a10,10 0,0 1,10 -10z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M45,40H62.68M45,46.12H62.68M49.76,40C55.88,40 58.26,43.06 58.26,46.12S55.88,52.24 49.76,52.24H46.36L60.64,65.16"/>
+</vector>
