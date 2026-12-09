@@ -42,6 +42,9 @@ fun TransactionEntity.toModel() = Transaction(
     createdAt = Instant.ofEpochMilli(createdAt),
     updatedAt = Instant.ofEpochMilli(updatedAt),
     groupId = groupId,
+    recurringRuleId = recurringRuleId,
+    recurringMonth = recurringMonth?.let(YearMonth::parse),
+    duplicateOfId = duplicateOfId,
 )
 
 fun Transaction.toEntity() = TransactionEntity(
@@ -71,6 +74,9 @@ fun Transaction.toEntity() = TransactionEntity(
     createdAt = createdAt.toEpochMilli(),
     updatedAt = updatedAt.toEpochMilli(),
     groupId = groupId,
+    recurringRuleId = recurringRuleId,
+    recurringMonth = recurringMonth?.toString(),
+    duplicateOfId = duplicateOfId,
 )
 
 fun TxnGroupEntity.toModel() = TxnGroup(
@@ -103,6 +109,7 @@ fun CategoryEntity.toModel() = Category(
     isDefault = isDefault,
     isArchived = isArchived,
     sortOrder = sortOrder,
+    isInvestment = isInvestment,
 )
 
 fun Category.toEntity(createdAt: Long) = CategoryEntity(
@@ -116,6 +123,7 @@ fun Category.toEntity(createdAt: Long) = CategoryEntity(
     isArchived = isArchived,
     sortOrder = sortOrder,
     createdAt = createdAt,
+    isInvestment = isInvestment,
 )
 
 fun AccountEntity.toModel() = Account(

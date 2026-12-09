@@ -278,6 +278,7 @@ class RoomCategoryRepository @Inject constructor(
             val now = clock.millis()
             db.transactionDao().reassignCategory(id, replacementId, now)
             db.merchantRuleDao().reassignCategory(id, replacementId, now)
+            db.recurringDao().reassignCategory(id, replacementId, now)
             dao.delete(id)
         }
     }
@@ -286,6 +287,7 @@ class RoomCategoryRepository @Inject constructor(
         db.withTransaction {
             if (dao.countChildren(id) > 0) throw InUseException("Move or delete its subcategories first")
             if (db.transactionDao().countForCategory(id) > 0) throw InUseException("Transactions use this category")
+            if (db.recurringDao().countForCategory(id) > 0) throw InUseException("A recurring entry uses this category")
             // Merchant rules pointing here are removed with it (FK CASCADE).
             dao.delete(id)
         }

@@ -6,7 +6,20 @@ import app.hisaab.core.model.MatchType
 /** Default categories and built-in merchant rules inserted when the database is first created. */
 object DefaultSeed {
 
-    data class SeedCategory(val id: Long, val name: String, val kind: CategoryKind, val icon: String, val color: String)
+    /**
+     * [since] is the database version that first shipped the category. A migration inserts only the categories new
+     * in that version, so a built-in category the user deleted never comes back.
+     */
+    data class SeedCategory(
+        val id: Long,
+        val name: String,
+        val kind: CategoryKind,
+        val icon: String,
+        val color: String,
+        val parentId: Long? = null,
+        val since: Int = 1,
+        val isInvestment: Boolean = false,
+    )
 
     data class SeedRule(val pattern: String, val matchType: MatchType, val categoryId: Long, val priority: Int = BRAND)
 
@@ -36,6 +49,32 @@ object DefaultSeed {
     const val GIFTS_RECEIVED = 105L
     const val OTHER_INCOME = 106L
 
+    // Added in database v5. Ids from 1001 sit far above user categories made before v5 (those continue from 107),
+    // so they can't collide; user categories made later continue above the highest of these.
+    const val FRUITS = 1104L
+    const val VEGETABLES = 1105L
+    const val HOUSEHOLD_HELP = 1002L
+    const val HOME_MAINTENANCE = 1003L
+    const val INSURANCE = 1004L
+    const val KIDS = 1005L
+    const val PETS = 1006L
+    const val FITNESS = 1007L
+    const val RELIGIOUS = 1008L
+    const val LAUNDRY = 1009L
+    const val TAXES = 1010L
+    const val INVESTMENTS = 1011L
+    const val SIP = 1151L
+
+    const val FREELANCE = 1201L
+    const val BONUS = 1202L
+    const val DIVIDENDS = 1203L
+    const val CASHBACK = 1204L
+    const val PENSION = 1205L
+    const val CAPITAL_GAINS = 1206L
+
+    /** Database version that added the newest built-in categories. */
+    const val CATEGORIES_V5 = 5
+
     val categories = listOf(
         SeedCategory(FOOD, "Food & dining", CategoryKind.EXPENSE, "restaurant", "ORANGE"),
         SeedCategory(GROCERIES, "Groceries", CategoryKind.EXPENSE, "local_grocery_store", "GREEN"),
@@ -61,6 +100,49 @@ object DefaultSeed {
         SeedCategory(RENTAL_INCOME, "Rental income", CategoryKind.INCOME, "apartment", "VIOLET"),
         SeedCategory(GIFTS_RECEIVED, "Gifts received", CategoryKind.INCOME, "redeem", "PINK"),
         SeedCategory(OTHER_INCOME, "Other income", CategoryKind.INCOME, "payments", "SLATE"),
+
+        // --- added in v5 ---
+        SeedCategory(FRUITS, "Fruits", CategoryKind.EXPENSE, "fruit", "GREEN", GROCERIES, 5),
+        SeedCategory(VEGETABLES, "Vegetables", CategoryKind.EXPENSE, "vegetable", "GREEN", GROCERIES, 5),
+        SeedCategory(1101, "Dairy & milk", CategoryKind.EXPENSE, "local_drink", "GREEN", GROCERIES, 5),
+        SeedCategory(1102, "Staples & kirana", CategoryKind.EXPENSE, "kitchen", "GREEN", GROCERIES, 5),
+        SeedCategory(1103, "Snacks & beverages", CategoryKind.EXPENSE, "cookie", "GREEN", GROCERIES, 5),
+        SeedCategory(1111, "Tea, coffee & snacks", CategoryKind.EXPENSE, "local_cafe", "ORANGE", FOOD, 5),
+        SeedCategory(1112, "Food delivery", CategoryKind.EXPENSE, "delivery_dining", "ORANGE", FOOD, 5),
+        SeedCategory(1113, "Sweets & bakery", CategoryKind.EXPENSE, "bakery_dining", "ORANGE", FOOD, 5),
+        SeedCategory(1121, "Electricity", CategoryKind.EXPENSE, "electric_bolt", "TEAL", BILLS, 5),
+        SeedCategory(1122, "Water", CategoryKind.EXPENSE, "water_drop", "TEAL", BILLS, 5),
+        SeedCategory(1123, "Gas & LPG", CategoryKind.EXPENSE, "propane_tank", "TEAL", BILLS, 5),
+        SeedCategory(1124, "Mobile & internet", CategoryKind.EXPENSE, "wifi", "TEAL", BILLS, 5),
+        SeedCategory(1125, "DTH & OTT", CategoryKind.EXPENSE, "tv", "TEAL", BILLS, 5),
+        SeedCategory(1131, "Parking & tolls", CategoryKind.EXPENSE, "local_parking", "BLUE", TRANSPORT, 5),
+        SeedCategory(1132, "Vehicle service", CategoryKind.EXPENSE, "car_repair", "BLUE", TRANSPORT, 5),
+        SeedCategory(1133, "Metro, bus & cab", CategoryKind.EXPENSE, "directions_bus", "BLUE", TRANSPORT, 5),
+        SeedCategory(1141, "Clothing", CategoryKind.EXPENSE, "checkroom", "PINK", SHOPPING, 5),
+        SeedCategory(1142, "Electronics", CategoryKind.EXPENSE, "devices", "PINK", SHOPPING, 5),
+        SeedCategory(1143, "Home & kitchen", CategoryKind.EXPENSE, "kitchen", "PINK", SHOPPING, 5),
+        SeedCategory(HOUSEHOLD_HELP, "Household help", CategoryKind.EXPENSE, "cleaning_services", "TEAL", since = 5),
+        SeedCategory(HOME_MAINTENANCE, "Home maintenance", CategoryKind.EXPENSE, "handyman", "SLATE", since = 5),
+        SeedCategory(INSURANCE, "Insurance", CategoryKind.EXPENSE, "health_and_safety", "BLUE", since = 5),
+        SeedCategory(KIDS, "Kids & childcare", CategoryKind.EXPENSE, "child_care", "PINK", since = 5),
+        SeedCategory(PETS, "Pets", CategoryKind.EXPENSE, "pets", "ORANGE", since = 5),
+        SeedCategory(FITNESS, "Fitness & sports", CategoryKind.EXPENSE, "fitness_center", "RED", since = 5),
+        SeedCategory(RELIGIOUS, "Religious & pooja", CategoryKind.EXPENSE, "temple_hindu", "YELLOW", since = 5),
+        SeedCategory(LAUNDRY, "Laundry", CategoryKind.EXPENSE, "local_laundry_service", "BLUE", since = 5),
+        SeedCategory(TAXES, "Taxes", CategoryKind.EXPENSE, "gavel", "SLATE", since = 5),
+        SeedCategory(INVESTMENTS, "Investments", CategoryKind.EXPENSE, "show_chart", "GREEN", since = 5, isInvestment = true),
+        SeedCategory(SIP, "SIP & mutual funds", CategoryKind.EXPENSE, "trending_up", "GREEN", INVESTMENTS, 5),
+        SeedCategory(1152, "Stocks", CategoryKind.EXPENSE, "candlestick_chart", "GREEN", INVESTMENTS, 5),
+        SeedCategory(1153, "PPF, EPF & NPS", CategoryKind.EXPENSE, "account_balance_wallet", "GREEN", INVESTMENTS, 5),
+        SeedCategory(1154, "Fixed & recurring deposits", CategoryKind.EXPENSE, "savings", "GREEN", INVESTMENTS, 5),
+        SeedCategory(1155, "Gold", CategoryKind.EXPENSE, "diamond", "GREEN", INVESTMENTS, 5),
+
+        SeedCategory(FREELANCE, "Freelance", CategoryKind.INCOME, "laptop", "TEAL", since = 5),
+        SeedCategory(BONUS, "Bonus", CategoryKind.INCOME, "celebration", "GREEN", since = 5),
+        SeedCategory(DIVIDENDS, "Dividends", CategoryKind.INCOME, "pie_chart", "BLUE", since = 5),
+        SeedCategory(CASHBACK, "Cashback & rewards", CategoryKind.INCOME, "card_giftcard", "PINK", since = 5),
+        SeedCategory(PENSION, "Pension", CategoryKind.INCOME, "elderly", "VIOLET", since = 5),
+        SeedCategory(CAPITAL_GAINS, "Capital gains", CategoryKind.INCOME, "candlestick_chart", "GREEN", since = 5),
     )
 
     /** Brand names: always beat a shop-type word ("Apollo Pharmacy" is Health because of "apollo", not "pharmacy"). */
@@ -79,7 +161,30 @@ object DefaultSeed {
      * From version 3 on, users can delete built-in rules in Merchant rules. A future migration must insert only
      * the rules added in that version, not the whole list, or deleted built-in rules would come back.
      */
-    const val RULES_VERSION = 2
+    const val RULES_VERSION = 3
+
+    /** Built-in shop words that pointed at Groceries before v5 and at its Fruits / Vegetables subcategories from v5. */
+    val FRUIT_WORDS = arrayOf("fruits")
+    val VEGETABLE_WORDS = arrayOf("vegetables", "vegetable", "sabzi")
+
+    /**
+     * The built-in rules as database v2–v4 shipped them: no v5 rules, fruit and vegetable words still on Groceries.
+     * The v1→2 migration inserts these, so a v1 install moving straight to v5 ends up like every other install.
+     */
+    fun rulesBeforeV5(): List<SeedRule> = (rules - rulesV5.toSet())
+        .map { if (it.categoryId == FRUITS || it.categoryId == VEGETABLES) it.copy(categoryId = GROCERIES) else it }
+
+    /** Rules first shipped in database v5 (RULES_VERSION 3); the v5 migration inserts only these. */
+    val rulesV5: List<SeedRule> = buildList {
+        brands(SIP, "groww", "kuvera", "paytm money", "et money", "kfintech", "bse star mf", "mutual fund")
+        brands(INVESTMENTS, "zerodha", "upstox", "angel one", "icici direct", "hdfc securities")
+        brands(INSURANCE, "policybazaar", "acko", "digit insurance", "star health", "hdfc ergo", "icici lombard",
+            "bajaj allianz", "max life", "tata aia", "niva bupa", "care health", "sbi life")
+        brands(GROCERIES, "kisankonnect", "otipy")
+        brands(PETS, "supertails", "heads up for tails")
+        words(LAUNDRY, "laundry", "dry clean", "dry cleaners")
+        words(TAXES, "income tax", "advance tax", "property tax")
+    }
 
     private fun MutableList<SeedRule>.brands(categoryId: Long, vararg patterns: String) =
         patterns.forEach { add(SeedRule(it, MatchType.CONTAINS, categoryId, BRAND)) }
@@ -128,8 +233,12 @@ object DefaultSeed {
             "pizza", "burger", "momos", "chaat", "snacks", "food court", "foods", "ice cream", "eatery", "dining", "pure veg",
             "pub", "brewery")
         words(GROCERIES, "kirana", "provision", "provisions", "general store", "supermarket", "super market", "hypermarket",
-            "mart", "grocery", "groceries", "vegetables", "vegetable", "fruits", "sabzi", "dairy", "milk", "meat", "chicken",
+            "mart", "grocery", "groceries", "dairy", "milk", "meat", "chicken",
             "mutton", "departmental store")
+        // Moved from Groceries to its Fruits and Vegetables subcategories in v5 (the migration re-files these rules).
+        words(FRUITS, *FRUIT_WORDS)
+        words(VEGETABLES, *VEGETABLE_WORDS)
+        addAll(rulesV5)
         words(TRANSPORT, "metro", "taxi", "cab", "cabs", "parking", "toll", "toll plaza", "auto rickshaw")
         words(FUEL, "petrol", "petroleum", "fuel", "fuels", "filling station", "service station", "cng", "petrol pump")
         words(SHOPPING, "fashion", "fashions", "garments", "textiles", "clothing", "footwear", "shoes", "electronics", "mobiles",

@@ -9,7 +9,8 @@ enum class TxnDetail { UPI, CARD, ATM, NEFT_IMPS_RTGS, CASH_DEPOSIT, INTEREST, C
 
 enum class PaymentMethod { UPI, DEBIT_CARD, CREDIT_CARD, CASH, BANK_TRANSFER, OTHER }
 
-enum class TxnSource { SMS, MANUAL, IMPORT, BACKUP }
+/** RECURRING rows were logged automatically from a [RecurringRule]. */
+enum class TxnSource { SMS, MANUAL, IMPORT, BACKUP, RECURRING }
 
 /** UNVERIFIED rows are excluded from every total until the user confirms them. */
 enum class TxnStatus { VERIFIED, UNVERIFIED, IGNORED }

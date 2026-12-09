@@ -49,6 +49,43 @@ import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.Work
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.LocalDrink
+import androidx.compose.material.icons.outlined.Kitchen
+import androidx.compose.material.icons.outlined.Cookie
+import androidx.compose.material.icons.outlined.DeliveryDining
+import androidx.compose.material.icons.outlined.BakeryDining
+import androidx.compose.material.icons.outlined.Icecream
+import androidx.compose.material.icons.outlined.Cake
+import androidx.compose.material.icons.outlined.PropaneTank
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.LocalParking
+import androidx.compose.material.icons.outlined.CarRepair
+import androidx.compose.material.icons.outlined.DirectionsBus
+import androidx.compose.material.icons.outlined.LocalTaxi
+import androidx.compose.material.icons.outlined.Toll
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.Plumbing
+import androidx.compose.material.icons.outlined.ElectricalServices
+import androidx.compose.material.icons.outlined.HomeRepairService
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.LocalPharmacy
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.SportsCricket
+import androidx.compose.material.icons.outlined.TempleHindu
+import androidx.compose.material.icons.outlined.LocalLaundryService
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.CandlestickChart
+import androidx.compose.material.icons.outlined.Diamond
+import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Elderly
+import androidx.compose.material.icons.outlined.CurrencyRupee
+import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.hisaab.core.designsystem.theme.CategoryTone
@@ -110,6 +147,45 @@ object AppIcons {
         "local_mall" to Icons.Outlined.LocalMall,
         "event" to Icons.Outlined.Event,
         "luggage" to Icons.Outlined.Luggage,
+        "fruit" to FoodIcons.Fruit,
+        "vegetable" to FoodIcons.Vegetable,
+        "eco" to Icons.Outlined.Eco,
+        "local_drink" to Icons.Outlined.LocalDrink,
+        "kitchen" to Icons.Outlined.Kitchen,
+        "cookie" to Icons.Outlined.Cookie,
+        "delivery_dining" to Icons.Outlined.DeliveryDining,
+        "bakery_dining" to Icons.Outlined.BakeryDining,
+        "icecream" to Icons.Outlined.Icecream,
+        "cake" to Icons.Outlined.Cake,
+        "propane_tank" to Icons.Outlined.PropaneTank,
+        "tv" to Icons.Outlined.Tv,
+        "local_parking" to Icons.Outlined.LocalParking,
+        "car_repair" to Icons.Outlined.CarRepair,
+        "directions_bus" to Icons.Outlined.DirectionsBus,
+        "local_taxi" to Icons.Outlined.LocalTaxi,
+        "toll" to Icons.Outlined.Toll,
+        "devices" to Icons.Outlined.Devices,
+        "cleaning_services" to Icons.Outlined.CleaningServices,
+        "handyman" to Icons.Outlined.Handyman,
+        "plumbing" to Icons.Outlined.Plumbing,
+        "electrical_services" to Icons.Outlined.ElectricalServices,
+        "home_repair_service" to Icons.Outlined.HomeRepairService,
+        "health_and_safety" to Icons.Outlined.HealthAndSafety,
+        "local_pharmacy" to Icons.Outlined.LocalPharmacy,
+        "medication" to Icons.Outlined.Medication,
+        "content_cut" to Icons.Outlined.ContentCut,
+        "sports_cricket" to Icons.Outlined.SportsCricket,
+        "temple_hindu" to Icons.Outlined.TempleHindu,
+        "local_laundry_service" to Icons.Outlined.LocalLaundryService,
+        "gavel" to Icons.Outlined.Gavel,
+        "candlestick_chart" to Icons.Outlined.CandlestickChart,
+        "diamond" to Icons.Outlined.Diamond,
+        "pie_chart" to Icons.Outlined.PieChart,
+        "elderly" to Icons.Outlined.Elderly,
+        "currency_rupee" to Icons.Outlined.CurrencyRupee,
+        "local_shipping" to Icons.Outlined.LocalShipping,
+        "show_chart" to Icons.AutoMirrored.Outlined.ShowChart,
+        "smartphone" to Icons.Outlined.Smartphone,
     )
     private val byKey = all.toMap()
 
@@ -166,6 +242,7 @@ val TxnSource.label: String
         TxnSource.MANUAL -> "Added by you"
         TxnSource.IMPORT -> "Imported"
         TxnSource.BACKUP -> "Restored from backup"
+        TxnSource.RECURRING -> "Recurring"
     }
 
 val TxnStatus.label: String

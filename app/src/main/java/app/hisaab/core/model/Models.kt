@@ -35,7 +35,17 @@ data class Transaction(
     val updatedAt: Instant = Instant.EPOCH,
     /** Optional [TxnGroup]. Independent of category, so analytics by category are unchanged. */
     val groupId: Long? = null,
-)
+    /** The [RecurringRule] that logged this row and the month it was logged for. */
+    val recurringRuleId: Long? = null,
+    val recurringMonth: YearMonth? = null,
+    /**
+     * Set while this row looks like a second copy of another (an auto-logged EMI and its bank SMS). Such a row is
+     * held UNVERIFIED until the user merges the two or keeps both.
+     */
+    val duplicateOfId: Long? = null,
+) {
+    val isPendingDuplicate: Boolean get() = duplicateOfId != null && status == TxnStatus.UNVERIFIED
+}
 
 /** A user-made bucket of transactions, e.g. one shopping trip or one card bill. */
 data class TxnGroup(
@@ -105,7 +115,15 @@ data class Category(
     val isDefault: Boolean = false,
     val isArchived: Boolean = false,
     val sortOrder: Int = 0,
+    /** Money put aside (SIP, PPF), not spent: kept out of spending totals. Subcategories follow their parent. */
+    val isInvestment: Boolean = false,
 )
+
+/** Ids of investment categories and their subcategories: money put aside, kept out of spending. */
+fun List<Category>.investmentIds(): Set<Long> {
+    val roots = filter { it.isInvestment && it.parentId == null }.map { it.id }.toSet()
+    return filter { it.id in roots || it.parentId in roots }.map { it.id }.toSet()
+}
 
 data class Account(
     val id: Long = 0,

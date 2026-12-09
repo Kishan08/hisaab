@@ -78,16 +78,16 @@ class CategoryAndRuleRepositoryTest : DbTest() {
         expectDuplicate { categories.add(cat("groceries")) }
         // Same name is fine for the other kind.
         categories.add(cat("Groceries", CategoryKind.INCOME))
-        val id = categories.add(cat("Pets"))
+        val id = categories.add(cat("Plants"))
         expectDuplicate { categories.update(categories.get(id)!!.copy(name = "RENT")) }
     }
 
     @Test fun `new categories go to the end and are not defaults`() = runTest {
-        val id = categories.add(cat("  Pets  "))
+        val id = categories.add(cat("  Plants  "))
         val pets = categories.get(id)!!
-        assertEquals("Pets", pets.name)
+        assertEquals("Plants", pets.name)
         assertFalse(pets.isDefault)
-        assertEquals("Pets", categories.observe(CategoryKind.EXPENSE).first().last().name)
+        assertEquals("Plants", categories.observe(CategoryKind.EXPENSE).first().last().name)
     }
 
     @Test fun `subcategories are one level deep and share the parent's kind`() = runTest {
@@ -299,7 +299,8 @@ class CategoryAndRuleRepositoryTest : DbTest() {
 
         hisaabMigrations(clock).first().migrate(sql)
 
-        assertEquals(DefaultSeed.rules.size, db.merchantRuleDao().count())
+        // The v1→2 migration brings back the shop words of its time; v5 shop words come with the v5 migration.
+        assertEquals(DefaultSeed.rules.size - DefaultSeed.rulesV5.count { it.priority < 0 }, db.merchantRuleDao().count())
         val swiggy = db.merchantRuleDao().getAll().single { it.pattern == "swiggy" }
         assertEquals(RuleOrigin.LEARNED, swiggy.origin)
         assertEquals(DefaultSeed.RENT, swiggy.categoryId)

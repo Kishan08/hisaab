@@ -61,6 +61,8 @@ data class CategoryEntity(
     @ColumnInfo(name = "is_archived") val isArchived: Boolean,
     @ColumnInfo(name = "sort_order") val sortOrder: Int,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** Added in v5. */
+    @ColumnInfo(name = "is_investment", defaultValue = "0") val isInvestment: Boolean = false,
 )
 
 @Entity(
@@ -71,6 +73,8 @@ data class CategoryEntity(
         ForeignKey(AccountEntity::class, ["id"], ["to_account_id"], onDelete = ForeignKey.RESTRICT),
         ForeignKey(TransactionEntity::class, ["id"], ["linked_txn_id"], onDelete = ForeignKey.SET_NULL),
         ForeignKey(TxnGroupEntity::class, ["id"], ["group_id"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(RecurringRuleEntity::class, ["id"], ["recurring_rule_id"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(TransactionEntity::class, ["id"], ["duplicate_of_id"], onDelete = ForeignKey.SET_NULL),
     ],
     indices = [
         Index("occurred_at"),
@@ -86,6 +90,9 @@ data class CategoryEntity(
         Index(value = ["upi_ref", "type"], unique = true),
         Index(value = ["bank_ref", "account_id", "type"], unique = true),
         Index(value = ["sms_fingerprint"], unique = true),
+        // One logged row per rule and month. A row whose rule was deleted has a NULL rule id, so never collides.
+        Index(value = ["recurring_rule_id", "recurring_month"], unique = true),
+        Index("duplicate_of_id"),
     ],
 )
 data class TransactionEntity(
@@ -117,6 +124,11 @@ data class TransactionEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     /** Optional user group (a shopping trip, a card statement). Added in v4, so it's last. */
     @ColumnInfo(name = "group_id") val groupId: Long? = null,
+    /** Added in v5: the recurring rule that logged this row, and the month ("yyyy-MM") it was for. */
+    @ColumnInfo(name = "recurring_rule_id") val recurringRuleId: Long? = null,
+    @ColumnInfo(name = "recurring_month") val recurringMonth: String? = null,
+    /** Added in v5: the row this one looks like a copy of, while the user decides. */
+    @ColumnInfo(name = "duplicate_of_id") val duplicateOfId: Long? = null,
 )
 
 /** A user-made bucket of transactions, e.g. one DMart trip or one card bill. Added in v4. */
@@ -208,4 +220,50 @@ data class ReminderStateEntity(
     @ColumnInfo(name = "dismissed_at") val dismissedAt: Long?,
     @ColumnInfo(name = "snoozed_until") val snoozedUntil: Long?,
     @ColumnInfo(name = "notified_at") val notifiedAt: Long?,
+)
+
+/** A monthly repeating expense or income (Added in v5). See [app.hisaab.core.model.RecurringRule]. */
+@Entity(
+    tableName = "recurring_rules",
+    foreignKeys = [
+        ForeignKey(CategoryEntity::class, ["id"], ["category_id"], onDelete = ForeignKey.RESTRICT),
+        ForeignKey(AccountEntity::class, ["id"], ["account_id"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(TxnGroupEntity::class, ["id"], ["group_id"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("category_id"), Index("account_id"), Index("group_id")],
+)
+data class RecurringRuleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val type: TxnType,
+    @ColumnInfo(name = "category_id") val categoryId: Long,
+    @ColumnInfo(name = "account_id") val accountId: Long?,
+    @ColumnInfo(name = "payment_method") val paymentMethod: PaymentMethod,
+    val merchant: String?,
+    val notes: String?,
+    @ColumnInfo(name = "group_id") val groupId: Long?,
+    @ColumnInfo(name = "day_of_month") val dayOfMonth: Int,
+    @ColumnInfo(name = "count_in_next_month") val countInNextMonth: Boolean,
+    /** "yyyy-MM". */
+    @ColumnInfo(name = "start_month") val startMonth: String,
+    @ColumnInfo(name = "end_month") val endMonth: String?,
+    @ColumnInfo(name = "posted_through") val postedThrough: String?,
+    @ColumnInfo(name = "is_paused") val isPaused: Boolean,
+    val currency: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+/** The amount of a recurring rule from [fromMonth] on (Added in v5). Past months keep the amount they were logged with. */
+@Entity(
+    tableName = "recurring_amounts",
+    foreignKeys = [ForeignKey(RecurringRuleEntity::class, ["id"], ["rule_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["rule_id", "from_month"], unique = true)],
+)
+data class RecurringAmountEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "rule_id") val ruleId: Long,
+    /** "yyyy-MM". */
+    @ColumnInfo(name = "from_month") val fromMonth: String,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long,
 )

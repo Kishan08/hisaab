@@ -37,7 +37,7 @@ class MigrationTest {
 
     @Test fun `version 1 upgrades to the latest and keeps data`() = runTest {
         helper.createDatabase(name, 1).use { db ->
-            SeedCallback.seed(db, clock.millis()) // the v1 seed used the same tables
+            seedBeforeV5(db)
             db.execSQL("DELETE FROM merchant_rules WHERE priority < 0") // v1 had no shop-word rules
             db.execSQL("UPDATE merchant_rules SET origin = 'LEARNED', category_id = ${DefaultSeed.RENT} WHERE pattern = 'swiggy'")
             db.execSQL(
@@ -76,7 +76,7 @@ class MigrationTest {
 
     @Test fun `version 3 to 4 adds groups and keeps transactions ungrouped`() = runTest {
         helper.createDatabase(name, 3).use { db ->
-            SeedCallback.seed(db, clock.millis())
+            seedBeforeV5(db)
             db.execSQL(
                 "INSERT INTO transactions (type, detail, amount_minor, currency, category_id, payment_method, occurred_at, zone_id, " +
                     "attributed_month, source, status, created_at, updated_at) VALUES ('EXPENSE', 'OTHER', 48600, 'INR', " +
@@ -102,7 +102,67 @@ class MigrationTest {
         }
     }
 
+    @Test fun `version 4 to 5 adds recurring, new categories and rules, and re-files fruit and vegetable words`() = runTest {
+        helper.createDatabase(name, 4).use { db ->
+            seedBeforeV5(db)
+            // The user already made their own "Insurance" and deleted the built-in Bills category (and its rules).
+            db.execSQL("INSERT INTO categories (name, kind, parent_id, icon, color, is_default, is_archived, sort_order, created_at) VALUES ('insurance', 'EXPENSE', NULL, 'category', 'BLUE', 0, 0, 50, 1)")
+            db.execSQL("DELETE FROM merchant_rules WHERE category_id = ${DefaultSeed.BILLS}")
+            db.execSQL("INSERT INTO categories (name, kind, parent_id, icon, color, is_default, is_archived, sort_order, created_at) VALUES ('investments', 'EXPENSE', NULL, 'category', 'GREEN', 0, 0, 51, 1)")
+            db.execSQL("DELETE FROM categories WHERE id = ${DefaultSeed.BILLS}")
+            // A fruit word the user moved stays where they put it.
+            db.execSQL("UPDATE merchant_rules SET origin = 'USER', category_id = ${DefaultSeed.FOOD} WHERE pattern = 'fruits'")
+            db.execSQL(
+                "INSERT INTO transactions (type, detail, amount_minor, currency, category_id, payment_method, occurred_at, zone_id, " +
+                    "attributed_month, source, status, created_at, updated_at) VALUES ('EXPENSE', 'OTHER', 48600, 'INR', " +
+                    "${DefaultSeed.FOOD}, 'UPI', 1, 'Asia/Kolkata', '2026-11', 'MANUAL', 'VERIFIED', 1, 1)",
+            )
+        }
+        helper.runMigrationsAndValidate(name, 5, true, *hisaabMigrations(clock)).use { db ->
+            fun count(sql: String) = db.query(sql).use { c -> c.moveToFirst(); c.getInt(0) }
+            assertEquals(1, count("SELECT COUNT(*) FROM transactions WHERE recurring_rule_id IS NULL AND duplicate_of_id IS NULL"))
+            // New subcategories under Groceries; none under the deleted Bills; the user's Insurance isn't doubled.
+            assertEquals(1, count("SELECT COUNT(*) FROM categories WHERE id = ${DefaultSeed.FRUITS} AND parent_id = ${DefaultSeed.GROCERIES}"))
+            assertEquals(1, count("SELECT COUNT(*) FROM categories WHERE id = ${DefaultSeed.VEGETABLES} AND parent_id = ${DefaultSeed.GROCERIES}"))
+            assertEquals(0, count("SELECT COUNT(*) FROM categories WHERE parent_id = ${DefaultSeed.BILLS}"))
+            assertEquals(1, count("SELECT COUNT(*) FROM categories WHERE name = 'Insurance' COLLATE NOCASE AND parent_id IS NULL"))
+            // The user's own "investments" blocks the built-in one (and its subcategories) and takes the flag.
+            assertEquals(0, count("SELECT COUNT(*) FROM categories WHERE id IN (${DefaultSeed.INVESTMENTS}, ${DefaultSeed.SIP})"))
+            assertEquals(1, count("SELECT is_investment FROM categories WHERE name = 'investments'"))
+            assertEquals(0, count("SELECT COUNT(*) FROM merchant_rules WHERE pattern = 'groww'"))
+            // New categories sort after the user's own.
+            assertTrue(count("SELECT sort_order FROM categories WHERE id = ${DefaultSeed.HOUSEHOLD_HELP}") > 50)
+            // Rules: v5 ones added (except Insurance ones, whose built-in category was skipped), vegetable words re-filed,
+            // the user's change to "fruits" kept, and deleted Bills rules not back.
+            assertEquals(1, count("SELECT COUNT(*) FROM merchant_rules WHERE pattern = 'supertails' AND category_id = ${DefaultSeed.PETS}"))
+            assertEquals(0, count("SELECT COUNT(*) FROM merchant_rules WHERE pattern = 'policybazaar'"))
+            assertEquals(1, count("SELECT COUNT(*) FROM merchant_rules WHERE pattern = 'sabzi' AND category_id = ${DefaultSeed.VEGETABLES}"))
+            assertEquals(1, count("SELECT COUNT(*) FROM merchant_rules WHERE pattern = 'fruits' AND category_id = ${DefaultSeed.FOOD}"))
+            assertEquals(0, count("SELECT COUNT(*) FROM merchant_rules WHERE pattern = 'electricity'"))
+            // One logged row per rule and month.
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL(
+                "INSERT INTO recurring_rules (name, type, category_id, payment_method, day_of_month, count_in_next_month, start_month, " +
+                    "is_paused, currency, created_at, updated_at) VALUES ('EMI', 'EXPENSE', ${DefaultSeed.EMI_LOANS}, 'OTHER', 5, 0, '2026-11', 0, 'INR', 1, 1)",
+            )
+            db.execSQL("UPDATE transactions SET recurring_rule_id = 1, recurring_month = '2026-11'")
+            assertEquals(1, count("SELECT COUNT(*) FROM transactions WHERE recurring_rule_id = 1"))
+        }
+    }
+
+    /** What a pre-v5 install holds: the categories and built-in rules of that time, with the old columns. */
+    private fun seedBeforeV5(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        DefaultSeed.categories.filter { it.since < DefaultSeed.CATEGORIES_V5 }.forEachIndexed { index, c ->
+            db.execSQL(
+                """INSERT INTO categories (id, name, kind, parent_id, icon, color, is_default, is_archived, sort_order, created_at)
+                   VALUES (?, ?, ?, NULL, ?, ?, 1, 0, ?, ?)""",
+                arrayOf<Any>(c.id, c.name, c.kind.name, c.icon, c.color, index, clock.millis()),
+            )
+        }
+        SeedCallback.insertBuiltInRules(db, clock.millis(), DefaultSeed.rulesBeforeV5())
+    }
+
     private companion object {
-        const val LATEST = 4
+        const val LATEST = 5
     }
 }
