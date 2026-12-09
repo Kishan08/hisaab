@@ -457,6 +457,37 @@ PennyWise was used as a reference for behaviour only. The rules, word lists and 
   reports as changed.
 - Backup format 2 adds `groups` and `groupId`; version 1 files still restore. The transactions CSV gains `group`.
 
+## 12.9 Recurring entries, investments and v5 categories (0.2.0)
+
+- **Recurring rules** (`recurring_rules`, `recurring_amounts`, Room v5): an EXPENSE or INCOME logged every month on
+  `day_of_month` (1–31; a shorter month uses its last day) at 09:00 local time. `posted_through` is the last month
+  logged or skipped. `RecurringSchedule` (pure) holds the date maths; `RecurringRepository.postDue()` logs every due
+  month oldest first and can be run again safely. It runs from `MonthlyTasks` (alarm, app start, reboot); the alarm also
+  fires at the next recurring due date.
+- Logged rows have `source = RECURRING`, `recurring_rule_id` and `recurring_month`; a unique index allows one row per
+  rule and month. Deleting a logged row ("Skip this month") doesn't bring it back, since `posted_through` has moved past it.
+  Skip refuses a row a bank SMS was merged into (it records a real payment), and merging clears the row's notification.
+  Deleting a rule keeps its rows (`ON DELETE SET NULL`).
+- **Amounts** change by month: the amount for a month is the latest change starting on or before it, so past rows
+  never change. If this month is already logged, the editor asks once whether to change it too or start next month.
+- Pausing stops logging; resuming skips the months due while paused. "Make recurring" on a transaction links it as its
+  month's entry, and the months between then and now count as handled (no backfill).
+- Income can **count in the next month** (suggested from day 25), for end-of-month salary.
+- **Possible duplicates**: a bank SMS of the same type, within ±3 days and ±10% of the amount of a logged row (or a
+  logged row near an earlier SMS), is saved UNVERIFIED with `duplicate_of_id`; salary and bills vary a little. The user
+  picks Merge (keep the logged row, take the SMS's amount, account, references and date; the counted month follows the
+  new date with the rule's next-month shift; delete the SMS row) or Keep both. "Confirm all" on Review leaves these alone.
+- **Investments**: `categories.is_investment` on a top-level expense category (built-in Investments, or any the user
+  marks in the category editor); its subcategories follow it. The v5 migration flags a user-made top-level
+  "Investments", which blocks the built-in one. Ledger, `Totals` and `GroupSummary` leave them out of spending;
+  `invested` is shown with Saved on Home, Insights, reports (screen, PDF, CSV) and list totals.
+- **v5 categories** have fixed ids from 1001 and `SeedCategory.since = 5`. The migration inserts only those, skipping one
+  whose parent the user deleted and one the user already made with the same name. Fruits and Vegetables are
+  subcategories of Groceries; the built-in fruit and vegetable shop words move there unless the user changed them.
+  `DefaultSeed.rulesV5` are the only rules the v5 migration inserts; the v1→2 migration uses `rulesBeforeV5()`.
+- Backup format 3 adds recurring rules, the transactions' recurring link and the investment flag. Restore matches
+  rules by name and type; the duplicate link isn't kept.
+
 ## 13. Build & signing (no standalone Java)
 
 ```powershell

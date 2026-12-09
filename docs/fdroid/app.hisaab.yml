@@ -19,11 +19,18 @@ Builds:
     gradle:
       - yes
 
+  - versionName: 0.2.0
+    versionCode: 3
+    commit: v0.2.0
+    subdir: app
+    gradle:
+      - yes
+
 # Reproducible builds: F-Droid publishes the developer-signed APK if its own build matches.
 AllowedAPKSigningKeys: c4098aa258340a9776a786d1c226e2310d6b506c02d153cd1447723877fd4d25
 Binaries: https://github.com/Kishan08/hisaab/releases/download/v%v/hisaab-release.apk
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.1.0
-CurrentVersionCode: 2
+CurrentVersion: 0.2.0
+CurrentVersionCode: 3

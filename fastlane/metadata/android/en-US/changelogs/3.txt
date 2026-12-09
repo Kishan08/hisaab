@@ -1,0 +1,7 @@
+• Recurring expenses and income (EMI, SIP, rent, salary), logged every month on their day
+• Change a recurring amount any time; past months keep theirs
+• End-of-month salary can count in the next month
+• A bank SMS that repeats a logged entry asks to merge or keep both
+• Investments category, shown as invested, not spent
+• New categories: Fruits and Vegetables under Groceries, Insurance, Household help, Pets, Taxes and more
+• More category icons
