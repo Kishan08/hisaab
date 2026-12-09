@@ -81,7 +81,7 @@ class DashboardViewModelsTest : DbTest() {
         val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val actions = app.hisaab.schedule.IncomeReminderActions(
             reminders,
-            app.hisaab.schedule.MonthlyScheduler(ctx, prefs, reminders, clock),
+            app.hisaab.schedule.MonthlyScheduler(ctx, prefs, reminders, app.hisaab.data.repository.RecurringRepository(db, clock), clock),
             app.hisaab.notifications.Notifier(ctx, prefs),
         )
         val vm = HomeViewModel(analytics, txns, reminders, actions, clock)

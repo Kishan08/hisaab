@@ -56,6 +56,8 @@ import androidx.compose.runtime.remember
 import app.hisaab.core.ui.AppMessages
 import app.hisaab.feature.groups.GroupDetailScreen
 import app.hisaab.feature.groups.GroupEditorScreen
+import app.hisaab.feature.recurring.RecurringEditorScreen
+import app.hisaab.feature.recurring.RecurringScreen
 import app.hisaab.feature.groups.GroupsScreen
 import app.hisaab.feature.onboarding.OnboardingScreen
 import app.hisaab.feature.review.ReviewScreen
@@ -267,6 +269,7 @@ fun HisaabAppShell(
                     SettingsScreen(
                         onCategories = { navController.navigate(CategoriesRoute) },
                         onGroups = { navController.navigate(GroupsRoute) },
+                        onRecurring = { navController.navigate(RecurringRoute) },
                         onAccounts = { navController.navigate(AccountsRoute) },
                         onSms = { navController.navigate(SmsSettingsRoute) },
                         onBackup = { navController.navigate(BackupRoute) },
@@ -297,8 +300,17 @@ fun HisaabAppShell(
                     TransactionDetailScreen(
                         onBack = { navController.popBackStack() },
                         onEdit = { navController.navigate(TransactionEditorRoute(id = it)) },
+                        onMakeRecurring = { navController.navigate(RecurringEditorRoute(fromTransactionId = it)) },
+                        onOpenRecurring = { navController.navigate(RecurringEditorRoute(id = it)) },
                     )
                 }
+                composable<RecurringRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.RECURRING })) {
+                    RecurringScreen(
+                        onBack = { navController.popBackStack() },
+                        onEdit = { navController.navigate(RecurringEditorRoute(id = it)) },
+                    )
+                }
+                composable<RecurringEditorRoute> { RecurringEditorScreen(onDone = { navController.popBackStack() }) }
                 composable<CategoriesRoute> {
                     CategoriesScreen(
                         onBack = { navController.popBackStack() },

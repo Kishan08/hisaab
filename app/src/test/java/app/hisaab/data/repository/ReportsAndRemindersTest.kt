@@ -51,8 +51,8 @@ class ReportsAndRemindersTest : DbTest() {
         val analytics = AnalyticsSource(txns, RoomCategoryRepository(db, clock), RoomAccountRepository(db, clock), app.hisaab.data.repository.RoomTxnGroupRepository(db, clock), clock)
         reports = ReportRepository(db, analytics, prefs, clock)
         reminders = ReminderRepository(db, clock)
-        scheduler = MonthlyScheduler(context, prefs, reminders, clock)
-        tasks = MonthlyTasks(reports, reminders, prefs, Notifier(context, prefs), scheduler, clock)
+        scheduler = MonthlyScheduler(context, prefs, reminders, RecurringRepository(db, clock), clock)
+        tasks = MonthlyTasks(reports, reminders, prefs, Notifier(context, prefs), scheduler, RecurringRepository(db, clock), clock)
     }
 
     private fun at(d: LocalDate) = d.atTime(12, 0).atZone(zone).toInstant()

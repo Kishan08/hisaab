@@ -27,6 +27,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class GroupEditorRoute(val id: Long = 0)
 /** [month] "yyyy-MM" limits the totals to that month; empty means the whole group. */
 @Serializable data class GroupDetailRoute(val id: Long, val month: String = "")
+@Serializable data object RecurringRoute
+/** Add when [id] is 0, otherwise edit. [fromTransactionId] prefills a new rule from a transaction ("Make recurring"). */
+@Serializable data class RecurringEditorRoute(val id: Long = 0, val fromTransactionId: Long = 0)
 @Serializable data object AccountsRoute
 @Serializable data class AccountEditorRoute(val id: Long = 0)
 @Serializable data object OnboardingRoute
@@ -57,6 +60,7 @@ object DeepLinks {
     const val ADD = "hisaab://add"
     const val ADD_INCOME = "hisaab://add?type=INCOME"
     const val REPORT = "hisaab://report"
+    const val RECURRING = "hisaab://recurring"
 }
 
 enum class TopLevelDestination(

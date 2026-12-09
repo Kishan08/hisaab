@@ -16,6 +16,7 @@ import app.hisaab.data.database.DefaultSeed
 import app.hisaab.data.repository.ParserRule
 import app.hisaab.data.repository.ParserRuleRepository
 import app.hisaab.data.repository.RoomAccountRepository
+import app.hisaab.data.repository.RecurringRepository
 import app.hisaab.data.repository.RoomCategoryRepository
 import app.hisaab.data.repository.RoomMerchantRuleRepository
 import app.hisaab.data.repository.RoomTransactionRepository
@@ -54,7 +55,7 @@ class SmsProcessorTest : DbTest() {
         accounts = RoomAccountRepository(db, clock)
         rules = ParserRuleRepository(db, clock)
         merchantRules = RoomMerchantRuleRepository(db, clock)
-        processor = SmsProcessor(db, txns, accounts, RoomCategoryRepository(db, clock), merchantRules, rules, notifier, clock)
+        processor = SmsProcessor(db, txns, accounts, RoomCategoryRepository(db, clock), merchantRules, rules, RecurringRepository(db, clock), notifier, clock)
     }
 
     private fun sms(body: String, sender: String = "AD-HDFCBK", minutesAgo: Long = 0) =
@@ -299,5 +300,30 @@ class SmsProcessorTest : DbTest() {
         } catch (e: IllegalArgumentException) {
             assertEquals("Message pattern needs an (?<amount>…) group", e.message)
         }
+    }
+
+    @Test fun `a debit near an auto-logged recurring entry is held as a possible duplicate`() = runTest {
+        val recurring = RecurringRepository(db, clock)
+        recurring.create(
+            app.hisaab.core.model.RecurringRule(
+                name = "Tiffin", type = TxnType.EXPENSE, categoryId = DefaultSeed.FOOD, dayOfMonth = 7,
+                startMonth = java.time.YearMonth.of(2026, 11),
+            ),
+            Money(500_00),
+        )
+        val logged = recurring.postDue().single()
+
+        // ₹486.50 is within 10% of ₹500 and on the same day: the user decides.
+        val t = saved(process(swiggy))
+        assertEquals(TxnStatus.UNVERIFIED, t.status)
+        assertEquals(logged.transactionId, t.duplicateOfId)
+        assertTrue(notifier.shown.single().isPendingDuplicate)
+
+        recurring.mergeDuplicate(t.id)
+        val kept = txns.get(logged.transactionId)!!
+        assertEquals("the bank's amount wins", Money(48_650), kept.amount)
+        assertEquals("530912345678", kept.upiRef)
+        assertEquals(TxnStatus.VERIFIED, kept.status)
+        assertNull(txns.get(t.id))
     }
 }

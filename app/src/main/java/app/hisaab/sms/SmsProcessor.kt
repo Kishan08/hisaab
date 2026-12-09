@@ -20,6 +20,7 @@ import app.hisaab.data.database.entity.SmsLogEntity
 import app.hisaab.data.database.toEntity
 import app.hisaab.data.database.toModel
 import app.hisaab.data.repository.ParserRuleRepository
+import app.hisaab.data.repository.RecurringRepository
 import app.hisaab.domain.repository.AccountRepository
 import app.hisaab.domain.repository.CategoryRepository
 import app.hisaab.domain.repository.InsertResult
@@ -82,6 +83,7 @@ class SmsProcessor @Inject constructor(
     private val categories: CategoryRepository,
     private val merchantRules: MerchantRuleRepository,
     private val parserRules: ParserRuleRepository,
+    private val recurring: RecurringRepository,
     private val notifier: DetectionNotifier,
     private val clock: Clock,
 ) {
@@ -227,8 +229,12 @@ class SmsProcessor @Inject constructor(
             )
             SmsKind.REVERSAL, SmsKind.FAILED -> error("handled above")
         }
-        insert(txn)
+        insert(withLoggedTwin(txn))
     }
+
+    /** A payment already logged from a recurring rule (EMI, salary) is held unconfirmed for the user to merge or keep. */
+    private suspend fun withLoggedTwin(t: Transaction): Transaction =
+        recurring.loggedTwinOf(t)?.let { t.copy(status = TxnStatus.UNVERIFIED, duplicateOfId = it) } ?: t
 
     private suspend fun insert(t: Transaction): ProcessResult = when (val r = transactions.add(t)) {
         is InsertResult.Inserted -> ProcessResult.Saved(r.id, t.status)

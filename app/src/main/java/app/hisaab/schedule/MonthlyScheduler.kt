@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import app.hisaab.data.preferences.UserPreferencesRepository
+import app.hisaab.data.repository.RecurringRepository
 import app.hisaab.data.repository.ReminderRepository
 import app.hisaab.data.repository.ReportRepository
 import app.hisaab.domain.reminders.IncomeReminderPolicy
@@ -20,8 +21,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * One inexact alarm drives the monthly work: the income reminder, the end of a snooze and the report for the month
- * that just ended. `setAndAllowWhileIdle` fires during Doze without SCHEDULE_EXACT_ALARM; a few minutes late is fine.
+ * One inexact alarm drives the monthly work: the income reminder, the end of a snooze, the report for the month
+ * that just ended and the next recurring entry. `setAndAllowWhileIdle` fires during Doze without SCHEDULE_EXACT_ALARM; a few minutes late is fine.
  * Alarms don't survive a reboot, so [SystemEventsReceiver] schedules it again.
  */
 @Singleton
@@ -29,6 +30,7 @@ class MonthlyScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: UserPreferencesRepository,
     private val reminders: ReminderRepository,
+    private val recurring: RecurringRepository,
     private val clock: Clock,
 ) {
     /** Schedules (or replaces) the next alarm and returns when it fires. */
@@ -36,7 +38,8 @@ class MonthlyScheduler @Inject constructor(
         val p = prefs.general.first()
         val now = clock.instant().atZone(zone)
         val state = reminders.get(YearMonth.from(now))
-        val at = ReminderSchedule.nextAlarm(now, p.reminderDay, p.reminderMinuteOfDay, state.snoozedUntil)
+        val monthly = ReminderSchedule.nextAlarm(now, p.reminderDay, p.reminderMinuteOfDay, state.snoozedUntil)
+        val at = recurring.nextDue(after = now)?.takeIf { it.isBefore(monthly) } ?: monthly
         val am = context.getSystemService(AlarmManager::class.java)
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), alarmIntent())
         return at
@@ -58,6 +61,7 @@ class MonthlyTasks @Inject constructor(
     private val prefs: UserPreferencesRepository,
     private val notifier: Notifier,
     private val scheduler: MonthlyScheduler,
+    private val recurring: RecurringRepository,
     private val clock: Clock,
 ) {
     /**
@@ -66,6 +70,8 @@ class MonthlyTasks @Inject constructor(
      */
     suspend fun run(notify: Boolean, zone: ZoneId = ZoneId.systemDefault()) {
         try {
+            // Logged entries are always announced: each has a "Skip this month" button, even when the app just opened.
+            notifier.recurringLogged(recurring.postDue())
             val made = reports.ensureLastMonth()
             if (made != null && notify) notifier.reportReady(made.month)
             if (notify) remindIfDue(zone)

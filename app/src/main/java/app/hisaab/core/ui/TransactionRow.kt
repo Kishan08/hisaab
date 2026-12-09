@@ -101,9 +101,17 @@ fun TransactionRow(
                 overflow = TextOverflow.Ellipsis,
             )
             when (t.status) {
-                TxnStatus.UNVERIFIED -> Tag("Needs confirming", c.warningTone.container, c.warningTone.content, Modifier.padding(top = 2.dp))
+                TxnStatus.UNVERIFIED -> Tag(
+                    if (t.isPendingDuplicate) "Already logged?" else "Needs confirming",
+                    c.warningTone.container,
+                    c.warningTone.content,
+                    Modifier.padding(top = 2.dp),
+                )
                 TxnStatus.IGNORED -> Tag("Ignored", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(top = 2.dp))
-                TxnStatus.VERIFIED -> Unit
+                TxnStatus.VERIFIED -> if (t.recurringRuleId != null) {
+                    val tone = c.tone(app.hisaab.core.designsystem.theme.CategoryTone.GREEN)
+                    Tag("Recurring", tone.container, tone.content, Modifier.padding(top = 2.dp))
+                }
             }
         }
         Column(horizontalAlignment = Alignment.End) {

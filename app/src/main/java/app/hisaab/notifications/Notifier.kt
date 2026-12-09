@@ -21,6 +21,7 @@ import app.hisaab.core.model.TxnDetail
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
 import app.hisaab.data.preferences.UserPreferencesRepository
+import app.hisaab.data.repository.LoggedEntry
 import app.hisaab.navigation.DeepLinks
 import app.hisaab.sms.DetectionNotifier
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -55,6 +56,9 @@ class Notifier @Inject constructor(
                 NotificationChannel(CHANNEL_REPORT, "Monthly reports", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "Your report for the month that just ended is ready"
                 },
+                NotificationChannel(CHANNEL_RECURRING, "Recurring entries", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "An EMI, SIP, salary or other recurring entry was logged for you"
+                },
             ),
         )
     }
@@ -71,6 +75,7 @@ class Notifier @Inject constructor(
     override fun transactionDetected(transaction: Transaction, categoryName: String?, accountName: String?) {
         if (!canNotify()) return
         val t = transaction
+        if (t.isPendingDuplicate) return possibleDuplicate(t.id, MoneyFormat.format(t.amount, t.currency), t.merchant)
         val amount = MoneyFormat.format(t.amount, t.currency)
         val at = t.merchant?.let { " at $it" }.orEmpty()
         val from = t.merchant?.let { " from $it" }.orEmpty()
@@ -112,6 +117,59 @@ class Notifier @Inject constructor(
         }
         post(id, builder)
     }
+
+    /**
+     * Entries a recurring rule just logged: "Skip this month" on each, or one summary after a long catch-up. A
+     * possible duplicate of a bank SMS gets Merge / Keep both instead.
+     */
+    fun recurringLogged(entries: List<LoggedEntry>) {
+        if (!canNotify() || entries.isEmpty()) return
+        val (duplicates, logged) = entries.partition { it.isPossibleDuplicate }
+        duplicates.forEach { possibleDuplicate(it.transactionId, MoneyFormat.format(it.amount), it.ruleName) }
+        if (logged.size > MAX_SEPARATE_LOGGED) {
+            val builder = NotificationCompat.Builder(context, CHANNEL_RECURRING)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle("Logged ${logged.size} recurring entries")
+                .setContentText("Months that came due while the app wasn't running")
+                .setContentIntent(openUri(DeepLinks.RECURRING, RECURRING_ID))
+                .setAutoCancel(true)
+            return post(RECURRING_ID, builder)
+        }
+        logged.forEach { e ->
+            val id = notificationId(e.transactionId)
+            val builder = NotificationCompat.Builder(context, CHANNEL_RECURRING)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle("Logged: ${e.ruleName} ${MoneyFormat.format(e.amount)}")
+                .setContentText("Recurring entry, counted in your totals")
+                .setContentIntent(openUri("hisaab://transaction/${e.transactionId}", id))
+                .setAutoCancel(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(publicVersion(CHANNEL_RECURRING, "Recurring entry logged"))
+                .addAction(0, "Skip this month", action(NotificationActionReceiver.ACTION_SKIP_RECURRING, e.transactionId))
+            post(id, builder)
+        }
+    }
+
+    /** [transactionId] is held unconfirmed because it looks like the same payment as another row. */
+    private fun possibleDuplicate(transactionId: Long, amount: String, name: String?) {
+        val id = notificationId(transactionId)
+        val builder = NotificationCompat.Builder(context, CHANNEL_REVIEW)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("$amount${name?.let { " ($it)" }.orEmpty()} already logged?")
+            .setContentText("A bank SMS and a recurring entry look like one payment. Not counted until you choose.")
+            .setContentIntent(openUri("hisaab://transaction/$transactionId", id))
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(CHANNEL_REVIEW, "A transaction needs confirming"))
+            .addAction(0, "Merge", action(NotificationActionReceiver.ACTION_MERGE, transactionId))
+            .addAction(0, "Keep both", action(NotificationActionReceiver.ACTION_KEEP_BOTH, transactionId))
+        post(id, builder)
+    }
+
+    private fun publicVersion(channel: String, title: String) = NotificationCompat.Builder(context, channel)
+        .setSmallIcon(R.drawable.ic_launcher_foreground)
+        .setContentTitle(title)
+        .build()
 
     fun scanFinished(found: Int, unconfirmed: Int) {
         if (!canNotify() || found == 0) return
@@ -191,7 +249,8 @@ class Notifier @Inject constructor(
         val intent = Intent(context, NotificationActionReceiver::class.java)
             .setAction(action)
             .putExtra(NotificationActionReceiver.EXTRA_ID, transactionId)
-        val code = (transactionId * 4 + if (action == NotificationActionReceiver.ACTION_CONFIRM) 2 else 3).toInt()
+        // A distinct request code per transaction and button, so one PendingIntent doesn't replace another.
+        val code = (transactionId * ACTION_SLOTS + NotificationActionReceiver.TRANSACTION_ACTIONS.indexOf(action) + 1).toInt()
         return PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -200,9 +259,13 @@ class Notifier @Inject constructor(
         const val CHANNEL_REVIEW = "review_needed"
         const val CHANNEL_INCOME = "income_reminder"
         const val CHANNEL_REPORT = "monthly_report"
+        const val CHANNEL_RECURRING = "recurring_logged"
         private const val SCAN_ID = 1
         const val INCOME_ID = 2
         const val REPORT_ID = 3
+        private const val RECURRING_ID = 4
+        private const val MAX_SEPARATE_LOGGED = 3
+        private const val ACTION_SLOTS = 8
         fun notificationId(transactionId: Long) = (1_000 + transactionId * 2).toInt()
     }
 }

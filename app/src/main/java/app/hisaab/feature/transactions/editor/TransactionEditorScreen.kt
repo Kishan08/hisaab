@@ -325,7 +325,7 @@ private fun EditorContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryPicker(
+internal fun CategoryPicker(
     categories: List<Category>,
     selectedId: Long?,
     suggestedId: Long?,

@@ -84,6 +84,8 @@ class TransactionDetailViewModel @Inject constructor(
     accounts: AccountRepository,
     clock: Clock,
     db: app.hisaab.data.database.HisaabDatabase,
+    private val recurring: app.hisaab.data.repository.RecurringRepository,
+    private val notifier: app.hisaab.notifications.Notifier,
 ) : ViewModel() {
     private val id: Long = savedState.get<Long>("id") ?: 0L
     private val deleted = MutableStateFlow(false)
@@ -105,6 +107,14 @@ class TransactionDetailViewModel @Inject constructor(
 
     fun confirm() = viewModelScope.launch { transactions.confirm(id) }
     fun ignore() = viewModelScope.launch { transactions.ignore(id) }
+    fun merge() = viewModelScope.launch { resolved(recurring.mergeDuplicate(id)) }
+    fun keepBoth() = viewModelScope.launch { recurring.keepBoth(id); resolved(null) }
+
+    /** Clears the duplicate's notification and the kept row's, whose Skip button no longer applies. */
+    private fun resolved(keptId: Long?) {
+        notifier.cancel(id)
+        keptId?.let(notifier::cancel)
+    }
     fun delete() = viewModelScope.launch {
         transactions.delete(id)
         deleted.value = true
@@ -115,6 +125,8 @@ class TransactionDetailViewModel @Inject constructor(
 fun TransactionDetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onMakeRecurring: (Long) -> Unit = {},
+    onOpenRecurring: (Long) -> Unit = {},
     viewModel: TransactionDetailViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
@@ -138,7 +150,7 @@ fun TransactionDetailScreen(
         },
     ) { padding ->
         if (t == null) return@Scaffold
-        DetailContent(t, ui, viewModel, Modifier.padding(padding))
+        DetailContent(t, ui, viewModel, onMakeRecurring, onOpenRecurring, Modifier.padding(padding))
     }
 
     if (confirmDelete) {
@@ -154,7 +166,14 @@ fun TransactionDetailScreen(
 }
 
 @Composable
-private fun DetailContent(t: Transaction, ui: DetailUiState, viewModel: TransactionDetailViewModel, modifier: Modifier) {
+private fun DetailContent(
+    t: Transaction,
+    ui: DetailUiState,
+    viewModel: TransactionDetailViewModel,
+    onMakeRecurring: (Long) -> Unit,
+    onOpenRecurring: (Long) -> Unit,
+    modifier: Modifier,
+) {
     val lookups = ui.lookups
     val c = HisaabThemeExt.colors
     val local = t.occurredAt.atZone(t.zoneId)
@@ -162,7 +181,21 @@ private fun DetailContent(t: Transaction, ui: DetailUiState, viewModel: Transact
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (t.status == TxnStatus.UNVERIFIED) {
+        if (t.isPendingDuplicate) {
+            HisaabTile(Modifier.fillMaxWidth(), containerColor = c.warningTone.container, contentColor = c.warningTone.content) {
+                Text("Already logged?", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "A bank SMS and a recurring entry look like the same payment. Merge them into one, or keep both " +
+                        "if they really are two payments. Not counted until you choose.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { viewModel.merge() }) { Text("Merge") }
+                    OutlinedButton(onClick = { viewModel.keepBoth() }) { Text("Keep both") }
+                }
+            }
+        } else if (t.status == TxnStatus.UNVERIFIED) {
             HisaabTile(Modifier.fillMaxWidth(), containerColor = c.warningTone.container, contentColor = c.warningTone.content) {
                 Text("Is this right?", style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -192,8 +225,11 @@ private fun DetailContent(t: Transaction, ui: DetailUiState, viewModel: Transact
             val amount = signedAmount(t.type, t.amount, t.currency, muted = t.status == TxnStatus.IGNORED)
             Text(amount.text, style = AmountLarge, color = amount.color, modifier = Modifier.padding(top = 14.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val sourceTone = if (t.source == TxnSource.SMS) c.tone(app.hisaab.core.designsystem.theme.CategoryTone.BLUE)
-                else c.tone(app.hisaab.core.designsystem.theme.CategoryTone.SLATE)
+                val sourceTone = when (t.source) {
+                    TxnSource.SMS -> c.tone(app.hisaab.core.designsystem.theme.CategoryTone.BLUE)
+                    TxnSource.RECURRING -> c.tone(app.hisaab.core.designsystem.theme.CategoryTone.GREEN)
+                    else -> c.tone(app.hisaab.core.designsystem.theme.CategoryTone.SLATE)
+                }
                 Tag(t.source.label, sourceTone.container, sourceTone.content)
                 when (t.status) {
                     TxnStatus.UNVERIFIED -> Tag(t.status.label, c.warningTone.container, c.warningTone.content)
@@ -222,6 +258,20 @@ private fun DetailContent(t: Transaction, ui: DetailUiState, viewModel: Transact
                     Text("Ignored, so it isn't counted.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = { viewModel.confirm() }) { Text("Count it") }
                 }
+            }
+        }
+
+        val ruleId = t.recurringRuleId
+        if (ruleId != null) {
+            HisaabTile(Modifier.fillMaxWidth()) {
+                t.recurringMonth?.let { DetailLine("Recurring entry for", Dates.month(it)) }
+                OutlinedButton(onClick = { onOpenRecurring(ruleId) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text("Open recurring entry")
+                }
+            }
+        } else if ((t.type == TxnType.EXPENSE || t.type == TxnType.INCOME) && t.status == TxnStatus.VERIFIED) {
+            OutlinedButton(onClick = { onMakeRecurring(t.id) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Make recurring (log it every month)")
             }
         }
 

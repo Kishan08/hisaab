@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Sms
@@ -77,6 +78,7 @@ fun SettingsScreen(
     onAbout: () -> Unit,
     onMerchantRules: () -> Unit = {},
     onGroups: () -> Unit = {},
+    onRecurring: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val prefs by viewModel.appearance.collectAsStateWithLifecycle()
@@ -89,6 +91,7 @@ fun SettingsScreen(
         onReminder = viewModel::setReminder,
         onCategories = onCategories,
         onGroups = onGroups,
+        onRecurring = onRecurring,
         onMerchantRules = onMerchantRules,
         onAccounts = onAccounts,
         onSms = onSms,
@@ -111,6 +114,7 @@ private fun SettingsContent(
     onReminder: (day: Int, minuteOfDay: Int) -> Unit,
     onCategories: () -> Unit,
     onGroups: () -> Unit,
+    onRecurring: () -> Unit,
     onMerchantRules: () -> Unit,
     onAccounts: () -> Unit,
     onSms: () -> Unit,
@@ -129,6 +133,7 @@ private fun SettingsContent(
             HisaabTile(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 6.dp)) {
                 NavRow(Icons.Outlined.Category, CategoryTone.ORANGE, "Categories", "Add, rename, archive or merge", onCategories)
                 NavRow(Icons.Outlined.Folder, CategoryTone.BLUE, "Groups", "Keep a shopping trip or a card bill together", onGroups)
+                NavRow(Icons.Outlined.EventRepeat, CategoryTone.GREEN, "Recurring", "EMI, SIP, rent, salary: logged every month", onRecurring)
                 NavRow(Icons.Outlined.Storefront, CategoryTone.PINK, "Merchant rules", "Which category each shop goes to, and its name", onMerchantRules)
                 NavRow(Icons.Outlined.AccountBalance, CategoryTone.BLUE, "Accounts", "Banks, cards, wallets and cash", onAccounts)
                 NavRow(Icons.Outlined.Sms, CategoryTone.GREEN, "SMS detection", "Bank SMS, paste, import, custom rules", onSms)

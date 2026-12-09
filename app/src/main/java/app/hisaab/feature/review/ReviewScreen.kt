@@ -61,6 +61,8 @@ data class ReviewUiState(
 @HiltViewModel
 class ReviewViewModel @Inject constructor(
     private val transactions: TransactionRepository,
+    private val recurring: app.hisaab.data.repository.RecurringRepository,
+    private val notifier: app.hisaab.notifications.Notifier,
     categories: CategoryRepository,
     accounts: AccountRepository,
     clock: Clock,
@@ -75,7 +77,19 @@ class ReviewViewModel @Inject constructor(
 
     fun confirm(id: Long) = viewModelScope.launch { transactions.confirm(id) }
     fun ignore(id: Long) = viewModelScope.launch { transactions.ignore(id) }
-    fun confirmAll() = viewModelScope.launch { state.value.items.forEach { transactions.confirm(it.id) } }
+    fun merge(id: Long) = viewModelScope.launch {
+        recurring.mergeDuplicate(id)?.let(notifier::cancel)
+        notifier.cancel(id)
+    }
+    fun keepBoth(id: Long) = viewModelScope.launch {
+        recurring.keepBoth(id)
+        notifier.cancel(id)
+    }
+
+    /** Possible duplicates are left for the user to merge or keep, so one payment isn't counted twice by accident. */
+    fun confirmAll() = viewModelScope.launch {
+        state.value.items.filterNot { it.isPendingDuplicate }.forEach { transactions.confirm(it.id) }
+    }
 }
 
 @Composable
@@ -121,10 +135,15 @@ fun ReviewScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: ReviewVi
                         Modifier.fillMaxWidth().padding(start = 70.dp, end = 16.dp, bottom = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilledTonalButton(onClick = { viewModel.confirm(t.id) }) {
-                            Text(if (t.type == TxnType.TRANSFER) "Yes, a transfer" else "Confirm")
+                        if (t.isPendingDuplicate) {
+                            FilledTonalButton(onClick = { viewModel.merge(t.id) }) { Text("Merge") }
+                            OutlinedButton(onClick = { viewModel.keepBoth(t.id) }) { Text("Keep both") }
+                        } else {
+                            FilledTonalButton(onClick = { viewModel.confirm(t.id) }) {
+                                Text(if (t.type == TxnType.TRANSFER) "Yes, a transfer" else "Confirm")
+                            }
+                            OutlinedButton(onClick = { viewModel.ignore(t.id) }) { Text("Ignore") }
                         }
-                        OutlinedButton(onClick = { viewModel.ignore(t.id) }) { Text("Ignore") }
                     }
                     HorizontalDivider(Modifier.padding(start = 70.dp))
                 }
