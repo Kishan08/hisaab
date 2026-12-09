@@ -10,6 +10,7 @@ import app.hisaab.data.database.entity.MonthlyReportEntity
 import app.hisaab.data.database.entity.ParserRuleEntity
 import app.hisaab.data.database.entity.ReminderStateEntity
 import app.hisaab.data.database.entity.SmsLogEntity
+import app.hisaab.data.database.entity.RecurringAmountEntity
 import app.hisaab.data.database.entity.TransactionEntity
 import app.hisaab.data.preferences.UserPreferencesRepository
 import kotlinx.coroutines.flow.first
@@ -60,6 +61,10 @@ class BackupManager @Inject constructor(
                 categories = dao.categories().map { it.toBackup() },
                 transactions = dao.transactions().map { it.toBackup() },
                 groups = dao.groups().map { it.toBackup() },
+                recurring = db.recurringDao().let { r ->
+                    val amounts = r.allAmounts().groupBy { it.ruleId }
+                    r.allRules().map { it.toBackup(amounts[it.id].orEmpty()) }
+                },
                 merchantRules = dao.merchantRules().map {
                     BackupMerchantRule(it.pattern, it.matchType, it.categoryId, it.displayName, it.origin, it.priority, it.hitCount, it.updatedAt)
                 },
@@ -130,6 +135,26 @@ class BackupManager @Inject constructor(
             }
         }
 
+        // Recurring rules: matched by name (any case) and type. A matched rule keeps its own schedule and amounts.
+        val recurringDao = db.recurringDao()
+        val ruleMap = HashMap<Long, Long>()
+        val existingRules = recurringDao.allRules()
+        b.recurring.forEach { r ->
+            ruleMap[r.id] = existingRules.firstOrNull { it.type == r.type && it.name.equals(r.name.trim(), ignoreCase = true) }?.id
+                ?: run {
+                    val id = recurringDao.insertRule(
+                        r.toEntity().copy(
+                            id = 0,
+                            categoryId = catMap.getValue(r.categoryId),
+                            accountId = r.accountId?.let(accMap::getValue),
+                            groupId = r.groupId?.let(groupMap::getValue),
+                        ),
+                    )
+                    r.amounts.forEach { (month, minor) -> recurringDao.upsertAmount(RecurringAmountEntity(ruleId = id, fromMonth = month, amountMinor = minor)) }
+                    id
+                }
+        }
+
         // Transactions, skipping ones already on the phone.
         val existing = dao.transactions()
         // Rows added below join these too, so a backup holding the same transaction twice restores it once.
@@ -166,7 +191,15 @@ class BackupManager @Inject constructor(
                 linkedTxnId = null, // set below, once every row has its new id
                 updatedAt = now,
                 groupId = t.groupId?.let(groupMap::getValue),
-            )
+                // The possible-duplicate link isn't kept; such a row restores as an ordinary unconfirmed one.
+                duplicateOfId = null,
+            ).let { e ->
+                // A month the rule already logged on this phone keeps that entry's link; this one restores unlinked.
+                val rule = t.recurringRuleId?.let(ruleMap::get)
+                val month = t.recurringMonth
+                if (rule != null && month != null && recurringDao.entryFor(rule, month) == null) e.copy(recurringRuleId = rule)
+                else e.copy(recurringRuleId = null, recurringMonth = null)
+            }
             // A clash on a unique reference means it's already here in another form: count it as skipped.
             val id = try {
                 dao.insertTransaction(e)

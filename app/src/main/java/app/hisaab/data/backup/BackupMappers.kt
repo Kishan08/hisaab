@@ -2,6 +2,8 @@ package app.hisaab.data.backup
 
 import app.hisaab.data.database.entity.AccountEntity
 import app.hisaab.data.database.entity.CategoryEntity
+import app.hisaab.data.database.entity.RecurringAmountEntity
+import app.hisaab.data.database.entity.RecurringRuleEntity
 import app.hisaab.data.database.entity.TransactionEntity
 import app.hisaab.data.database.entity.TxnGroupEntity
 
@@ -51,6 +53,7 @@ internal fun CategoryEntity.toBackup() = BackupCategory(
     isArchived = isArchived,
     sortOrder = sortOrder,
     createdAt = createdAt,
+    isInvestment = isInvestment,
 )
 
 internal fun BackupCategory.toEntity() = CategoryEntity(
@@ -64,6 +67,7 @@ internal fun BackupCategory.toEntity() = CategoryEntity(
     isArchived = isArchived,
     sortOrder = sortOrder,
     createdAt = createdAt,
+    isInvestment = isInvestment,
 )
 
 internal fun TransactionEntity.toBackup() = BackupTransaction(
@@ -93,6 +97,8 @@ internal fun TransactionEntity.toBackup() = BackupTransaction(
     createdAt = createdAt,
     updatedAt = updatedAt,
     groupId = groupId,
+    recurringRuleId = recurringRuleId,
+    recurringMonth = recurringMonth,
 )
 
 internal fun BackupTransaction.toEntity() = TransactionEntity(
@@ -122,6 +128,8 @@ internal fun BackupTransaction.toEntity() = TransactionEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     groupId = groupId,
+    recurringRuleId = recurringRuleId,
+    recurringMonth = recurringMonth,
 )
 
 internal fun TxnGroupEntity.toBackup() = BackupGroup(
@@ -142,4 +150,47 @@ internal fun BackupGroup.toEntity() = TxnGroupEntity(
     isArchived = isArchived,
     sortOrder = sortOrder,
     createdAt = createdAt,
+)
+
+internal fun RecurringRuleEntity.toBackup(amounts: List<RecurringAmountEntity>) = BackupRecurringRule(
+    id = id,
+    name = name,
+    type = type,
+    categoryId = categoryId,
+    accountId = accountId,
+    paymentMethod = paymentMethod,
+    merchant = merchant,
+    notes = notes,
+    groupId = groupId,
+    dayOfMonth = dayOfMonth,
+    countInNextMonth = countInNextMonth,
+    startMonth = startMonth,
+    endMonth = endMonth,
+    postedThrough = postedThrough,
+    isPaused = isPaused,
+    currency = currency,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    amounts = amounts.associate { it.fromMonth to it.amountMinor },
+)
+
+internal fun BackupRecurringRule.toEntity() = RecurringRuleEntity(
+    id = id,
+    name = name.trim(),
+    type = type,
+    categoryId = categoryId,
+    accountId = accountId,
+    paymentMethod = paymentMethod,
+    merchant = merchant,
+    notes = notes,
+    groupId = groupId,
+    dayOfMonth = dayOfMonth,
+    countInNextMonth = countInNextMonth,
+    startMonth = startMonth,
+    endMonth = endMonth,
+    postedThrough = postedThrough,
+    isPaused = isPaused,
+    currency = currency,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
 )

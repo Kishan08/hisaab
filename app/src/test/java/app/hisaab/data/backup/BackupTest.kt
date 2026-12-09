@@ -264,7 +264,7 @@ class BackupTest : DbTest() {
         txns.update(first.copy(groupId = dmart))
 
         val backup = BackupManager(db, prefs, clock).create()
-        assertEquals(2, backup.version)
+        assertEquals(Backup.VERSION, backup.version)
         assertEquals(listOf("DMart"), backup.groups.map { it.name })
         assertEquals(1, backup.transactions.count { it.groupId == backup.groups.single().id })
         assertTrue(TransactionCsv.write(backup).lines().any { it.trimEnd().endsWith(",DMart") })

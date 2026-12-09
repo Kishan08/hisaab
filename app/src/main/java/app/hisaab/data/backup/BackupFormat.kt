@@ -47,11 +47,16 @@ data class Backup(
     val smsMessages: List<BackupSms> = emptyList(),
     /** Version 2. Missing in version 1 files. */
     val groups: List<BackupGroup> = emptyList(),
+    /** Version 3. Missing in older files. */
+    val recurring: List<BackupRecurringRule> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "hisaab-backup"
-        /** 2 added groups (transactions' groupId). Version 1 files still restore. */
-        const val VERSION = 2
+        /**
+         * 2 adds groups (transactions' groupId). 3 adds recurring rules, transactions' recurring link and the
+         * categories' investment flag. Older files still restore.
+         */
+        const val VERSION = 3
     }
 }
 
@@ -94,6 +99,8 @@ data class BackupCategory(
     val isArchived: Boolean = false,
     val sortOrder: Int = 0,
     val createdAt: Long,
+    /** Version 3. */
+    val isInvestment: Boolean = false,
 )
 
 @Serializable
@@ -125,6 +132,33 @@ data class BackupTransaction(
     val updatedAt: Long,
     /** Version 2. */
     val groupId: Long? = null,
+    /** Version 3: the recurring rule (an id in this file) that logged it, and the month ("yyyy-MM"). */
+    val recurringRuleId: Long? = null,
+    val recurringMonth: String? = null,
+)
+
+/** Version 3. [amounts] maps "yyyy-MM" to the amount from that month on. */
+@Serializable
+data class BackupRecurringRule(
+    val id: Long,
+    val name: String,
+    val type: TxnType,
+    val categoryId: Long,
+    val accountId: Long? = null,
+    val paymentMethod: PaymentMethod,
+    val merchant: String? = null,
+    val notes: String? = null,
+    val groupId: Long? = null,
+    val dayOfMonth: Int,
+    val countInNextMonth: Boolean = false,
+    val startMonth: String,
+    val endMonth: String? = null,
+    val postedThrough: String? = null,
+    val isPaused: Boolean = false,
+    val currency: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val amounts: Map<String, Long>,
 )
 
 @Serializable
@@ -334,6 +368,25 @@ object BackupValidator {
             t.toAccountId?.let { id -> if (id !in accSet) fail("A transfer points to a missing account") }
             t.groupId?.let { id -> if (id !in groupIds) fail("A transaction points to a missing group") }
             if (t.confidence != null && t.confidence !in 0..100) fail("A transaction has an invalid confidence")
+        }
+        val ruleIds = HashSet<Long>()
+        b.recurring.forEach { r ->
+            if (!ruleIds.add(r.id)) fail("Two recurring entries share an id")
+            if (r.name.isBlank()) fail("A recurring entry has no name")
+            if (r.type != TxnType.EXPENSE && r.type != TxnType.INCOME) fail("Recurring \"${r.name}\" isn't an expense or income")
+            if (r.categoryId !in cats) fail("Recurring \"${r.name}\" points to a missing category")
+            r.accountId?.let { id -> if (id !in accSet) fail("Recurring \"${r.name}\" points to a missing account") }
+            r.groupId?.let { id -> if (id !in groupIds) fail("Recurring \"${r.name}\" points to a missing group") }
+            if (r.dayOfMonth !in 1..31) fail("Recurring \"${r.name}\" has an invalid day")
+            if (!isCurrency(r.currency)) fail("Recurring \"${r.name}\" has an unknown currency")
+            val months = listOfNotNull(r.startMonth, r.endMonth, r.postedThrough) + r.amounts.keys
+            if (months.any { runCatching { YearMonth.parse(it) }.isFailure }) fail("Recurring \"${r.name}\" has an invalid month")
+            if (r.endMonth != null && r.endMonth < r.startMonth) fail("Recurring \"${r.name}\" ends before it starts")
+            if (r.amounts.isEmpty() || r.amounts.values.any { it <= 0 }) fail("Recurring \"${r.name}\" has an invalid amount")
+        }
+        b.transactions.forEach { t ->
+            t.recurringRuleId?.let { if (it !in ruleIds) fail("A transaction points to a missing recurring entry") }
+            if (t.recurringMonth != null && runCatching { YearMonth.parse(t.recurringMonth) }.isFailure) fail("A transaction has an invalid month")
         }
         b.merchantRules.forEach { if (it.categoryId !in cats) fail("A merchant rule points to a missing category") }
         b.parserRules.forEach { r ->
