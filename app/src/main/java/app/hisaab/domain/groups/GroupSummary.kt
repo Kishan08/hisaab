@@ -6,6 +6,7 @@ import app.hisaab.core.model.PaymentMethod
 import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
+import app.hisaab.core.model.investmentIds
 import app.hisaab.core.model.sum
 import app.hisaab.domain.analytics.CategorySpend
 import app.hisaab.domain.analytics.Ledger
@@ -53,14 +54,16 @@ data class GroupSummary(
         fun of(members: List<Transaction>, categories: List<Category>, today: LocalDate, month: YearMonth? = null): GroupSummary {
             val shown = members.filter { it.status != TxnStatus.IGNORED && (month == null || it.attributedMonth == month) }
             val verified = shown.filter { it.status == TxnStatus.VERIFIED }
-            val totals = Totals.of(shown)
+            val investmentIds = categories.investmentIds()
+            val totals = Totals.of(shown, investmentIds)
             val paid = verified.filter { it.type == TxnType.TRANSFER }.map { it.amount }.sum()
 
             val ledger = Ledger(shown, categories, today)
             val months = verified.map { it.attributedMonth }
             val range = if (months.isEmpty()) null else MonthRange(months.min(), months.max())
 
-            val expenses = verified.filter { it.type == TxnType.EXPENSE }
+            // Investments (a SIP by bank transfer) are never the card bill.
+            val expenses = verified.filter { it.type == TxnType.EXPENSE && it.categoryId !in investmentIds }
             val cardSpend = expenses.filter { it.paymentMethod == PaymentMethod.CREDIT_CARD }.sumOf { it.amount.minor }
             val billLike = if (cardSpend == 0L || paid.isPositive) emptyList() else expenses.filter {
                 it.paymentMethod == PaymentMethod.BANK_TRANSFER &&

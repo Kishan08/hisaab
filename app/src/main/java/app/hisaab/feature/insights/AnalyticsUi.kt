@@ -237,9 +237,13 @@ fun changePhrase(pct: Int?, what: String): String? = when {
 
 /** Label, value and note for "saved". Without income there's nothing to save from, so no figure is shown. */
 fun savedParts(s: app.hisaab.domain.analytics.PeriodSummary): Triple<String, String, String?> = when {
-    s.income.isZero -> Triple("Saved", "–", "No income recorded")
-    s.saved.isNegative -> Triple("Spent beyond income", money(-s.saved), null)
-    else -> Triple("Saved", money(s.saved), s.savingsRatePct?.let { "$it% of income" })
+    s.income.isZero -> Triple("Saved", "–", listOfNotNull("No income recorded", investedNote(s)).joinToString(" · "))
+    s.saved.isNegative -> Triple("Spent beyond income", money(-s.saved), investedNote(s))
+    else -> Triple("Saved", money(s.saved), listOfNotNull(s.savingsRatePct?.let { "$it% of income" }, investedNote(s)).joinToString(" · ").ifEmpty { null })
 }
+
+/** Investments (SIP, PPF) aren't spending; they're shown as part of what was saved. */
+private fun investedNote(s: app.hisaab.domain.analytics.PeriodSummary): String? =
+    s.invested.takeIf { it.isPositive }?.let { "${money(it)} invested" }
 
 fun countText(n: Int): String = if (n == 1) "1 transaction" else "$n transactions"

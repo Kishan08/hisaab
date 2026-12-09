@@ -66,6 +66,8 @@ data class ReportOverview(
     val refundCount: Int,
     val averageDaily: Long,
     val days: Int,
+    /** Put into investment categories; part of [saved], not of spending. Missing (0) in reports made before 0.2.0. */
+    val invested: Long = 0,
 )
 
 @Serializable
@@ -182,6 +184,7 @@ object ReportBuilder {
             refundCount = s.refundCount,
             averageDaily = ledger.averageDaily(month)?.minor ?: 0,
             days = month.lengthOfMonth(),
+            invested = s.invested.minor,
         )
 
         val lines = ledger.categorySpend(single).map { c ->

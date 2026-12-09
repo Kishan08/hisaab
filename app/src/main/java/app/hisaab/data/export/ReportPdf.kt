@@ -111,10 +111,12 @@ class ReportPdf(private val report: MonthlyReport, private val revision: Int, pr
     private fun overview() {
         section("Overview", 110f)
         val o = report.overview
+        val invested = o.invested.takeIf { it > 0 }?.let { "${money(it)} invested" }
+        fun note(vararg parts: String?) = parts.filterNotNull().joinToString(" · ").ifEmpty { null }
         val saved = when {
-            o.income == 0L -> Triple("Saved", "–", "No income recorded")
-            o.saved < 0 -> Triple("Spent beyond income", money(-o.saved), null)
-            else -> Triple("Saved", money(o.saved), o.savingsRatePct?.let { "$it% of income" })
+            o.income == 0L -> Triple("Saved", "–", note("No income recorded", invested))
+            o.saved < 0 -> Triple("Spent beyond income", money(-o.saved), invested)
+            else -> Triple("Saved", money(o.saved), note(o.savingsRatePct?.let { "$it% of income" }, invested))
         }
         val cells = listOf(
             Triple("Income", money(o.income), countText(o.incomeCount)),

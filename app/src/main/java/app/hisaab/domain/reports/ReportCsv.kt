@@ -33,6 +33,7 @@ object ReportCsv {
         row("overview", "Total spending (after refunds)", o.netSpent, count = o.expenseCount, average = h.averageMonthly, vsAvg = h.changeVsAveragePct)
         row("overview", "Refunds", o.refunded, count = o.refundCount)
         row("overview", "Net savings", o.saved, share = o.savingsRatePct)
+        row("overview", "Invested (part of savings)", o.invested)
         row("overview", "Transactions", count = o.transactionCount)
         row("overview", "Average daily spending", o.averageDaily)
         r.categories.forEach { c ->

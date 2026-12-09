@@ -43,17 +43,23 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import app.hisaab.core.model.investmentIds
 import javax.inject.Inject
 
 data class GroupRowData(val group: TxnGroup, val count: Int, val spend: Money, val dates: String)
 
 @HiltViewModel
-class GroupsViewModel @Inject constructor(groups: TxnGroupRepository, transactions: TransactionRepository) : ViewModel() {
-    val rows: StateFlow<List<GroupRowData>?> = combine(groups.observeAll(), transactions.observeAll()) { gs, all ->
+class GroupsViewModel @Inject constructor(
+    groups: TxnGroupRepository,
+    transactions: TransactionRepository,
+    categories: app.hisaab.domain.repository.CategoryRepository,
+) : ViewModel() {
+    val rows: StateFlow<List<GroupRowData>?> = combine(groups.observeAll(), transactions.observeAll(), categories.observeAll()) { gs, all, cats ->
+        val investmentIds = cats.investmentIds()
         val byGroup = all.filter { it.groupId != null }.groupBy { it.groupId }
         gs.map { g ->
             val items = byGroup[g.id].orEmpty()
-            GroupRowData(g, items.size, listSpend(items), dateSpan(items))
+            GroupRowData(g, items.size, listSpend(items, investmentIds), dateSpan(items))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

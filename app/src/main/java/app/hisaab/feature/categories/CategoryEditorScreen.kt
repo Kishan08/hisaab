@@ -169,6 +169,20 @@ private fun EditorBody(ui: CategoryEditorUiState, choices: CategoryChoices, view
             )
         }
 
+        if (ui.kind == CategoryKind.EXPENSE && form.parentId == null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Investment", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Money put aside, like a SIP or PPF. Not counted as spending, shown as invested. Its subcategories follow it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                androidx.compose.material3.Switch(checked = form.isInvestment, onCheckedChange = viewModel::setInvestment)
+            }
+        }
+
         ColourPicker(form.color, viewModel::setColor)
         IconPicker(form.icon, form.color, onPick = viewModel::setIcon)
 

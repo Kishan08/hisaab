@@ -55,6 +55,7 @@ import app.hisaab.core.designsystem.component.ScreenTitle
 import app.hisaab.core.model.Category
 import app.hisaab.core.model.CategoryKind
 import app.hisaab.core.model.MoneyFormat
+import app.hisaab.core.model.investmentIds
 import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
@@ -149,6 +150,7 @@ fun TransactionsScreen(
                 add("${ui.items.size} ${if (ui.items.size == 1) "transaction" else "transactions"}")
                 if (!totals.netSpent.isZero) add("spent ${MoneyFormat.format(totals.netSpent)}")
                 if (!totals.income.isZero) add("in ${MoneyFormat.format(totals.income)}")
+                if (!totals.invested.isZero) add("invested ${MoneyFormat.format(totals.invested)}")
             }
             Text(
                 parts.joinToString(" · "),
@@ -320,6 +322,7 @@ private fun TransactionList(
     }
     // Rows inside an open group don't repeat the group's name.
     val memberLookups = remember(ui.lookups) { ui.lookups.copy(groups = emptyMap()) }
+    val investmentIds = remember(ui.categories) { ui.categories.investmentIds() }
 
     fun LazyListScope.entry(e: ListEntry, caption: (Transaction) -> String) {
         when (e) {
@@ -331,7 +334,7 @@ private fun TransactionList(
                 val group = ui.lookups.group(e.groupId) ?: return
                 val open = e.groupId in expanded
                 item(key = e.key) {
-                    GroupListRow(group, e.items, open, onToggle = { toggle(e.groupId) }, onOpen = { onOpenGroup(e.groupId) })
+                    GroupListRow(group, e.items, open, investmentIds, onToggle = { toggle(e.groupId) }, onOpen = { onOpenGroup(e.groupId) })
                 }
                 if (open) {
                     items(e.items, key = { it.id }) { t ->

@@ -91,20 +91,31 @@ object TransactionQuery {
 }
 
 /** Confirmed totals for a set of transactions. Unverified and ignored rows never count. */
-data class Totals(val spent: Money, val refunded: Money, val income: Money, val unverifiedCount: Int) {
+data class Totals(
+    val spent: Money,
+    val refunded: Money,
+    val income: Money,
+    val unverifiedCount: Int,
+    /** Put into investment categories after refunds; never part of [spent]. */
+    val invested: Money = Money.ZERO,
+) {
     /** Spending after refunds. */
     val netSpent: Money get() = spent - refunded
     val saved: Money get() = income - netSpent
 
     companion object {
-        fun of(transactions: List<Transaction>): Totals {
-            val verified = transactions.filter { it.status == TxnStatus.VERIFIED }
+        /** Rows in [investmentIds] (see [app.hisaab.core.model.investmentIds]) are saving, not spending, and are left out. */
+        fun of(transactions: List<Transaction>, investmentIds: Set<Long> = emptySet()): Totals {
+            val (investments, verified) = transactions.filter { it.status == TxnStatus.VERIFIED }
+                .partition { it.categoryId in investmentIds && (it.type == TxnType.EXPENSE || it.type == TxnType.REFUND) }
             fun total(type: TxnType) = verified.filter { it.type == type }.map { it.amount }.sum()
+            fun invested(type: TxnType) = investments.filter { it.type == type }.map { it.amount }.sum()
             return Totals(
                 spent = total(TxnType.EXPENSE),
                 refunded = total(TxnType.REFUND),
                 income = total(TxnType.INCOME),
                 unverifiedCount = transactions.count { it.status == TxnStatus.UNVERIFIED },
+                invested = invested(TxnType.EXPENSE) - invested(TxnType.REFUND),
             )
         }
     }

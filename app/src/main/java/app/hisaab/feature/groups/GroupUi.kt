@@ -69,8 +69,11 @@ fun GroupBadge(group: TxnGroup?, modifier: Modifier = Modifier, size: Int = 42) 
     IconBadge(AppIcons.forKey(group?.icon ?: DEFAULT_GROUP_ICON), tone.container, tone.content, modifier, size)
 }
 
-/** Confirmed spending after refunds, the same figure the group page and the totals above the list use. */
-fun listSpend(items: List<Transaction>): Money = Totals.of(items).netSpent
+/**
+ * Confirmed spending after refunds, the same figure the group page and the totals above the list use. Rows in
+ * [investmentIds] are saving, not spending.
+ */
+fun listSpend(items: List<Transaction>, investmentIds: Set<Long>): Money = Totals.of(items, investmentIds).netSpent
 
 private val shortDay = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
@@ -88,10 +91,11 @@ fun GroupListRow(
     group: TxnGroup,
     items: List<Transaction>,
     expanded: Boolean,
+    investmentIds: Set<Long>,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
 ) {
-    val spend = listSpend(items)
+    val spend = listSpend(items, investmentIds)
     val n = items.size
     Row(
         Modifier

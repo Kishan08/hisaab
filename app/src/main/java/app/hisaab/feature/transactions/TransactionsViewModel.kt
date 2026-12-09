@@ -17,6 +17,7 @@ import app.hisaab.core.model.TxnGroup
 import app.hisaab.domain.transactions.ListEntries
 import app.hisaab.domain.transactions.ListEntry
 import app.hisaab.domain.transactions.PeriodFilter
+import app.hisaab.core.model.investmentIds
 import app.hisaab.domain.transactions.Totals
 import app.hisaab.domain.transactions.TransactionFilter
 import app.hisaab.domain.transactions.TransactionQuery
@@ -83,7 +84,7 @@ class TransactionsViewModel @Inject constructor(
             loading = false,
             filter = f,
             items = items,
-            totals = Totals.of(items),
+            totals = Totals.of(items, cats.investmentIds()),
             isEmpty = all.isEmpty(),
             lookups = Lookups.of(cats, accts, grps),
             entries = ListEntries.build(items, collapsible) { t -> if (byDate) YearMonth.from(t.occurredAt.atZone(t.zoneId)) else null },

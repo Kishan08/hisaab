@@ -31,6 +31,8 @@ data class CategoryForm(
     val icon: String = "category",
     val color: String = CategoryTone.SLATE.name,
     val parentId: Long? = null,
+    /** Top-level expense categories only: money put aside (SIP, PPF), not counted as spending. */
+    val isInvestment: Boolean = false,
 )
 
 data class CategoryEditorUiState(
@@ -87,7 +89,7 @@ class CategoryEditorViewModel @Inject constructor(
                     local.update { it.copy(loading = false, done = true) }
                 } else {
                     local.update {
-                        it.copy(loading = false, kind = c.kind, original = c, form = CategoryForm(c.name, c.icon, c.color, c.parentId))
+                        it.copy(loading = false, kind = c.kind, original = c, form = CategoryForm(c.name, c.icon, c.color, c.parentId, c.isInvestment))
                     }
                 }
             }
@@ -100,6 +102,7 @@ class CategoryEditorViewModel @Inject constructor(
     fun setIcon(v: String) = edit { it.copy(icon = v) }
     fun setColor(v: String) = edit { it.copy(color = v) }
     fun setParent(v: Long?) = edit { it.copy(parentId = v) }
+    fun setInvestment(v: Boolean) = edit { it.copy(isInvestment = v) }
     fun messageShown() = local.update { it.copy(message = null) }
     fun dismissDelete() = local.update { it.copy(deletePrompt = null) }
 
@@ -110,13 +113,15 @@ class CategoryEditorViewModel @Inject constructor(
             local.update { it.copy(nameError = "Enter a name") }
             return
         }
+        // Only a top-level expense category can be an investment; its subcategories follow it.
+        val investment = s.form.isInvestment && s.kind == CategoryKind.EXPENSE && s.form.parentId == null
         viewModelScope.launch {
             try {
                 val original = s.original
                 if (original == null) {
-                    repo.add(Category(name = name, kind = s.kind, parentId = s.form.parentId, icon = s.form.icon, color = s.form.color))
+                    repo.add(Category(name = name, kind = s.kind, parentId = s.form.parentId, icon = s.form.icon, color = s.form.color, isInvestment = investment))
                 } else {
-                    repo.update(original.copy(name = name, parentId = s.form.parentId, icon = s.form.icon, color = s.form.color))
+                    repo.update(original.copy(name = name, parentId = s.form.parentId, icon = s.form.icon, color = s.form.color, isInvestment = investment))
                 }
                 local.update { it.copy(done = true) }
             } catch (e: DuplicateNameException) {

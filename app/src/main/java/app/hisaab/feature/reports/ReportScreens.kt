@@ -309,10 +309,12 @@ private fun OverviewTile(r: MonthlyReport) {
         )
         StatRow(
             {
+                val invested = o.invested.takeIf { v -> v > 0 }?.let { v -> "${money(r, v)} invested" }
+                fun note(vararg parts: String?) = parts.filterNotNull().joinToString(" · ").ifEmpty { null }
                 when {
-                    o.income == 0L -> Stat("Saved", "–", it, "No income recorded")
-                    o.saved < 0 -> Stat("Spent beyond income", money(r, -o.saved), it)
-                    else -> Stat("Saved", money(r, o.saved), it, o.savingsRatePct?.let { p -> "$p% of income" })
+                    o.income == 0L -> Stat("Saved", "–", it, note("No income recorded", invested))
+                    o.saved < 0 -> Stat("Spent beyond income", money(r, -o.saved), it, invested)
+                    else -> Stat("Saved", money(r, o.saved), it, note(o.savingsRatePct?.let { p -> "$p% of income" }, invested))
                 }
             },
             { Stat("Per day", money(r, o.averageDaily), it, "${o.transactionCount} transactions in all") },
