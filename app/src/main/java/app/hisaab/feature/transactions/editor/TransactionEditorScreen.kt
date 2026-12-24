@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AssistChip
@@ -54,11 +57,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,8 +78,12 @@ import app.hisaab.core.ui.ConfirmDialog
 import app.hisaab.core.ui.DatePickDialog
 import app.hisaab.core.ui.Dates
 import app.hisaab.core.ui.HisaabTopBar
+import app.hisaab.core.ui.PickerItem
+import app.hisaab.core.ui.PickerSection
+import app.hisaab.core.ui.PickerSheet
 import app.hisaab.core.ui.SectionLabel
 import app.hisaab.core.ui.TimePickDialog
+import app.hisaab.core.ui.clearButton
 import app.hisaab.core.ui.label
 import app.hisaab.core.ui.tonePair
 import app.hisaab.feature.groups.GroupPicker
@@ -197,33 +206,19 @@ private fun EditorContent(
         )
 
         if (form.type != TxnType.TRANSFER) {
-            OutlinedTextField(
-                value = form.merchant,
-                onValueChange = viewModel::setMerchant,
-                label = { Text(if (form.type == TxnType.INCOME) "From (optional)" else "Paid to (optional)") },
-                placeholder = { Text(if (form.type == TxnType.INCOME) "e.g. Employer" else "e.g. Swiggy") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            MerchantField(form, e.merchantSuggestions, viewModel::setMerchant, viewModel::pickMerchant)
         }
 
         if (form.usesCategory) {
             CategoryPicker(
                 categories = ui.categories,
                 selectedId = form.categoryId,
+                frequentIds = ui.frequentCategoryIds,
                 suggestedId = e.suggestedCategoryId,
                 error = errors[FormField.CATEGORY],
                 onSelect = viewModel::setCategory,
             )
         }
-
-        GroupPicker(
-            groups = ui.groups,
-            selectedId = form.groupId,
-            onSelect = viewModel::setGroup,
-            onNew = { newGroup = true; newGroupError = null },
-        )
 
         if (form.type == TxnType.TRANSFER) {
             AccountDropdown("From account", ui.accounts, form.accountId, allowNone = false, error = errors[FormField.ACCOUNT], onSelect = viewModel::setAccount)
@@ -253,6 +248,13 @@ private fun EditorContent(
                 }
             }
         }
+
+        GroupPicker(
+            groups = ui.groups,
+            selectedId = form.groupId,
+            onSelect = viewModel::setGroup,
+            onNew = { newGroup = true; newGroupError = null },
+        )
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("When")
@@ -323,21 +325,52 @@ private fun EditorContent(
     }
 }
 
+/** "Paid to" with past names offered below while typing. */
+@Composable
+private fun MerchantField(form: TransactionForm, suggestions: List<String>, onChange: (String) -> Unit, onPick: (String) -> Unit) {
+    val income = form.type == TxnType.INCOME
+    var focused by remember { mutableStateOf(false) }
+    Column {
+        OutlinedTextField(
+            value = form.merchant,
+            onValueChange = onChange,
+            label = { Text(if (income) "From (optional)" else "Paid to (optional)") },
+            placeholder = { Text(if (income) "e.g. Employer" else "e.g. Swiggy") },
+            trailingIcon = clearButton(form.merchant, "Clear name") { onChange("") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        )
+        if (focused) {
+            suggestions.forEach { name ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onPick(name) }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CategoryPicker(
     categories: List<Category>,
     selectedId: Long?,
+    frequentIds: List<Long>,
     suggestedId: Long?,
     error: String?,
     onSelect: (Long) -> Unit,
 ) {
-    val parents = categories.filter { it.parentId == null }
-    val selected = categories.firstOrNull { it.id == selectedId }
-    // Show the subcategories of the chosen parent (or of the chosen subcategory's parent).
-    val openParentId = selected?.parentId ?: selected?.id
-    val children = categories.filter { it.parentId != null && it.parentId == openParentId }
-
+    var showAll by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionLabel("Category", Modifier.weight(1f))
@@ -346,16 +379,45 @@ internal fun CategoryPicker(
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            parents.forEach { c -> CategoryChip(c, selected = c.id == selectedId || c.id == selected?.parentId, onClick = { onSelect(c.id) }) }
-        }
-        if (children.isNotEmpty()) {
-            Text("Subcategory", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                children.forEach { c -> CategoryChip(c, selected = c.id == selectedId, onClick = { onSelect(c.id) }) }
+            quickCategories(categories, frequentIds, selectedId).forEach { c ->
+                CategoryChip(c, selected = c.id == selectedId, onClick = { onSelect(c.id) })
             }
+            AssistChip(
+                onClick = { showAll = true },
+                label = { Text("All categories") },
+                leadingIcon = { Icon(Icons.Outlined.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
         }
         if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
+    if (showAll) {
+        PickerSheet(
+            title = "Choose a category",
+            sections = categorySections(categories),
+            selectedId = selectedId,
+            onPick = { id -> id?.let(onSelect); showAll = false },
+            onDismiss = { showAll = false },
+        )
+    }
+}
+
+/** The most used categories, topped up in list order. The selected one is always included. */
+internal fun quickCategories(categories: List<Category>, frequentIds: List<Long>, selectedId: Long?, limit: Int = 6): List<Category> {
+    val byId = categories.associateBy { it.id }
+    val quick = (frequentIds.mapNotNull(byId::get) + categories.filter { it.parentId == null }).distinct().take(limit)
+    val selected = byId[selectedId]
+    return if (selected == null || selected in quick) quick else listOf(selected) + quick.take(limit - 1)
+}
+
+/** A section for each parent with its subcategories, then the categories that have none. */
+internal fun categorySections(categories: List<Category>): List<PickerSection> {
+    fun item(c: Category) = PickerItem(c.id, c.name, c.icon, c.color)
+    val ids = categories.map { it.id }.toSet()
+    val children = categories.filter { it.parentId in ids }.groupBy { it.parentId }
+    // A subcategory whose parent isn't listed (archived) stands on its own.
+    val (families, single) = categories.filter { it.parentId !in ids }.partition { it.id in children }
+    return families.map { p -> PickerSection(p.name, listOf(item(p)) + children.getValue(p.id).map(::item)) } +
+        listOf(PickerSection("More categories", single.map(::item))).filter { it.items.isNotEmpty() }
 }
 
 @Composable
@@ -408,8 +470,9 @@ internal fun AccountDropdown(
     }
 }
 
+/** Accounts created from SMS already have the digits in their name ("ICICI Bank ••1002"), so they aren't repeated. */
 internal fun accountLabel(a: Account) = buildString {
     append(a.name)
-    a.maskLast4?.let { append(" ••").append(it) }
+    a.maskLast4?.takeIf { !Regex("(?<!\\d)${Regex.escape(it)}(?!\\d)").containsMatchIn(a.name) }?.let { append(" ••").append(it) }
     if (a.isArchived) append(" (archived)")
 }

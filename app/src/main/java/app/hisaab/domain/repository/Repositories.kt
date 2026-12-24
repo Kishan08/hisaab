@@ -8,6 +8,7 @@ import app.hisaab.core.model.MatchType
 import app.hisaab.core.model.MerchantRule
 import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnGroup
+import app.hisaab.domain.transactions.EntryHistory
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.YearMonth
@@ -42,6 +43,8 @@ interface TransactionRepository {
     fun observeUnverified(): Flow<List<Transaction>>
     fun observeUnverifiedCount(): Flow<Int>
     suspend fun confirm(id: Long)
+    /** What recent confirmed transactions say about the user's habits, for suggestions while adding a new one. */
+    suspend fun entryHistory(): EntryHistory
     suspend fun ignore(id: Long)
 }
 
@@ -97,18 +100,11 @@ interface MerchantRuleRepository {
     /** Same as [categorize] but read-only, for suggestions while the user types. */
     suspend fun suggest(merchant: String): MerchantRule?
     /**
-     * Remembers the user's choice so future transactions from this merchant get [categoryId], and moves
-     * earlier transactions from the same merchant that are still uncategorised ("Other" or none) and of
-     * the same kind. Returns null when nothing was learned: a channel name like "UPI payment", a pick of
-     * "Other", or a rule the user wrote themselves for this merchant.
+     * Remembers the user's choice so future transactions from this merchant get [categoryId]. Existing
+     * transactions keep their category. Learns nothing from a channel name like "UPI payment", a pick of
+     * "Other", or a merchant whose name or pattern comes from a rule the user wrote.
      */
-    suspend fun learn(merchant: String, categoryId: Long): LearnedRule?
-
-    /**
-     * Reverses [learned]: restores the previous rule and moves the earlier transactions back, leaving any
-     * that were changed again since. Does nothing if the rule has been changed to another category since.
-     */
-    suspend fun undoLearn(learned: LearnedRule): Boolean
+    suspend fun learn(merchant: String, categoryId: Long)
 
     suspend fun get(id: Long): MerchantRule?
 
@@ -124,18 +120,3 @@ interface MerchantRuleRepository {
 
 /** What [MerchantRuleRepository.save] changed in existing transactions. */
 data class RuleApplied(val ruleId: Long, val renamed: Int, val recategorised: Int)
-
-/** What one [MerchantRuleRepository.learn] changed, so it can be reported and undone. */
-data class LearnedRule(
-    val merchant: String,
-    val categoryId: Long,
-    /** The rule that changed: normally an EXACT rule on the merchant, or the user's rule that renamed it. */
-    val pattern: String,
-    val matchType: MatchType = MatchType.EXACT,
-    /** Rule that had this pattern before, or null if the rule is new. */
-    val previous: MerchantRule?,
-    /** Earlier transactions that moved, with the category each had before. */
-    val moved: Map<Long, Long?>,
-    /** False when the rule already said this, so only earlier transactions moved. */
-    val ruleChanged: Boolean,
-)

@@ -488,6 +488,22 @@ PennyWise was used as a reference for behaviour only. The rules, word lists and 
 - Backup format 3 adds recurring rules, the transactions' recurring link and the investment flag. Restore matches
   rules by name and type; the duplicate link isn't kept.
 
+## 12.10 Faster entry (0.3.0)
+- **Learned defaults**: `EntryHistory` (pure) ranks the latest 2,000 confirmed transactions; nothing extra is stored.
+  Method and account are learned as a pair from the last 20 matching rows, trying the merchant, the category, its
+  parent family, then all rows of the type. UPI is only the starting value when there is no history.
+- What the user picks is never replaced; picking one of method and account narrows the history for the other.
+  Unconfirmed rows, SMS rows with an unknown method and archived accounts aren't learned. Editing fills in nothing.
+- **Merchant autocomplete** offers up to 5 past names of the same type. Merchant rules still decide the category;
+  the merchant's last category is used when no rule matches. Clearing the name clears a category it filled in.
+- Picking a category teaches the merchant rule for future entries only: existing transactions are no longer moved out of
+  "Other", and saving shows no message. This replaces the refile and Undo described in 12.6 and 12.7.
+- **0.3.1**: rows logged by a recurring rule no longer teach a payment (their method is only assumed), and picking a
+  category never changes a rule the user wrote, including one that renames the merchant (this replaces 12.7).
+  0.3.0 was only installed locally, never tagged.
+- **`PickerSheet`** (search and icon grid) is shared by categories and groups. The editors show 6 frequent categories
+  plus "All categories", and one row for the group.
+
 ## 13. Build & signing (no standalone Java)
 
 ```powershell

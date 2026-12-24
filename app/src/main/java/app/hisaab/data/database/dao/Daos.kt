@@ -7,6 +7,7 @@ import androidx.room.Query
 import androidx.room.Update
 import app.hisaab.core.model.CategoryKind
 import app.hisaab.core.model.MatchType
+import app.hisaab.core.model.PaymentMethod
 import app.hisaab.core.model.SmsParseResult
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
@@ -21,21 +22,37 @@ import app.hisaab.data.database.entity.TransactionEntity
 import app.hisaab.data.database.entity.TxnGroupEntity
 import kotlinx.coroutines.flow.Flow
 
-/** A transaction's merchant and category, for re-filing rows after a merchant rule is learned. */
+/** A transaction's merchant and category, for applying a rule the user saved. */
 data class MerchantCategoryRow(
     val id: Long,
     val merchant: String,
     @androidx.room.ColumnInfo(name = "category_id") val categoryId: Long?,
 )
 
+/** The parts of a confirmed transaction the entry screen learns from. */
+data class PastEntryRow(
+    val type: TxnType,
+    val merchant: String?,
+    @androidx.room.ColumnInfo(name = "category_id") val categoryId: Long?,
+    @androidx.room.ColumnInfo(name = "parent_id") val parentCategoryId: Long?,
+    @androidx.room.ColumnInfo(name = "payment_method") val paymentMethod: PaymentMethod,
+    @androidx.room.ColumnInfo(name = "account_id") val accountId: Long?,
+    @androidx.room.ColumnInfo(name = "payment_known") val paymentKnown: Boolean,
+)
+
 @Dao
 interface TransactionDao {
-    /** Rows of [types] with a merchant whose category is [fallback] ("Other") or missing. */
+    /** Latest confirmed transactions, newest first. See PastEntry.paymentKnown for the last column. */
     @Query(
-        """SELECT id, merchant, category_id FROM transactions
-           WHERE merchant IS NOT NULL AND type IN (:types) AND (category_id IS NULL OR category_id = :fallback)""",
+        """SELECT t.type, t.merchant, t.category_id, c.parent_id, t.payment_method, t.account_id,
+             NOT (COALESCE(a.is_archived, 0) OR t.source = 'RECURRING' OR (t.source = 'SMS' AND t.payment_method = 'OTHER')) AS payment_known
+           FROM transactions t
+           LEFT JOIN categories c ON c.id = t.category_id
+           LEFT JOIN accounts a ON a.id = t.account_id
+           WHERE t.status = 'VERIFIED' AND t.type IN ('EXPENSE', 'INCOME', 'REFUND')
+           ORDER BY t.occurred_at DESC, t.id DESC LIMIT :limit""",
     )
-    suspend fun uncategorisedWithMerchant(types: List<TxnType>, fallback: Long): List<MerchantCategoryRow>
+    suspend fun pastEntries(limit: Int): List<PastEntryRow>
 
     /** Every transaction with a merchant, for applying a rule the user just saved. */
     @Query("SELECT id, merchant, category_id FROM transactions WHERE merchant IS NOT NULL")

@@ -49,7 +49,6 @@ class TransactionEditorViewModelTest : DbTest() {
     private val collectors = CoroutineScope(Job() + Dispatchers.Default)
     private lateinit var txns: RoomTransactionRepository
     private lateinit var rules: RoomMerchantRuleRepository
-    private val messages = app.hisaab.core.ui.AppMessages(collectors)
     private lateinit var accounts: RoomAccountRepository
 
     @Before fun setUp() {
@@ -67,7 +66,7 @@ class TransactionEditorViewModelTest : DbTest() {
     private fun vm(type: String = "EXPENSE", id: Long = 0, groupId: Long = 0): TransactionEditorViewModel {
         val vm = TransactionEditorViewModel(
             SavedStateHandle(mapOf("type" to type, "id" to id, "groupId" to groupId)),
-            txns, RoomCategoryRepository(db, clock), accounts, rules, app.hisaab.data.repository.RoomTxnGroupRepository(db, clock), clock, messages,
+            txns, RoomCategoryRepository(db, clock), accounts, rules, app.hisaab.data.repository.RoomTxnGroupRepository(db, clock), clock,
         )
         collectors.launch { vm.state.collect {} }
         waitFor {
@@ -248,5 +247,87 @@ class TransactionEditorViewModelTest : DbTest() {
     @Test fun `editing a missing transaction closes the screen`() {
         val vm = vm(id = 999)
         assertTrue(vm.editor.value.done)
+    }
+
+    private fun past(
+        merchant: String?, category: Long, method: PaymentMethod, account: Long? = null,
+        status: TxnStatus = TxnStatus.VERIFIED, source: TxnSource = TxnSource.MANUAL,
+    ) = runBlocking {
+        txns.add(expense(categoryId = category, accountId = account).copy(merchant = merchant, paymentMethod = method, status = status, source = source))
+    }
+
+    @Test fun `category fills the usual payment method and account`() {
+        val bank = runBlocking { accounts.add(Account(name = "Bank", type = AccountType.SAVINGS)) }
+        repeat(2) { past(null, DefaultSeed.GROCERIES, PaymentMethod.CASH) }
+        repeat(3) { past(null, DefaultSeed.FOOD, PaymentMethod.UPI, bank) }
+        val vm = vm()
+        assertEquals("starts with the overall habit", bank, vm.form().accountId)
+        vm.setCategory(DefaultSeed.GROCERIES)
+        assertEquals(PaymentMethod.CASH, vm.form().paymentMethod)
+        assertNull(vm.form().accountId)
+        vm.setCategory(DefaultSeed.FOOD)
+        assertEquals(PaymentMethod.UPI, vm.form().paymentMethod)
+        assertEquals(bank, vm.form().accountId)
+        waitFor { vm.state.value.frequentCategoryIds.isNotEmpty() }
+        assertEquals(listOf(DefaultSeed.FOOD, DefaultSeed.GROCERIES), vm.state.value.frequentCategoryIds)
+
+        vm.setPaymentMethod(PaymentMethod.CASH)
+        assertNull("the account follows the chosen method", vm.form().accountId)
+        vm.setAccount(bank)
+        vm.setCategory(DefaultSeed.GROCERIES)
+        assertEquals("both picks stay", PaymentMethod.CASH to bank, vm.form().paymentMethod to vm.form().accountId)
+    }
+
+    @Test fun `tapping a past name fills category and payment but not the amount`() {
+        past("Corner Biscuit", DefaultSeed.GROCERIES, PaymentMethod.CASH)
+        repeat(3) { past("Something else", DefaultSeed.FOOD, PaymentMethod.UPI) }
+        val vm = vm()
+        vm.setMerchant("bisc")
+        assertEquals(listOf("Corner Biscuit"), vm.editor.value.merchantSuggestions)
+        vm.pickMerchant("Corner Biscuit")
+        waitFor { vm.form().categoryId == DefaultSeed.GROCERIES }
+        assertEquals("Corner Biscuit", vm.form().merchant)
+        assertEquals(PaymentMethod.CASH, vm.form().paymentMethod)
+        assertEquals("", vm.form().amountText)
+        assertTrue(vm.editor.value.merchantSuggestions.isEmpty())
+
+        vm.setMerchant("")
+        assertNull("clearing the name clears the category it filled", vm.form().categoryId)
+        vm.setCategory(DefaultSeed.TRAVEL)
+        vm.setMerchant("x")
+        vm.setMerchant("")
+        assertEquals("a picked category stays", DefaultSeed.TRAVEL, vm.form().categoryId)
+    }
+
+    @Test fun `the method assumed for recurring entries isn't learned`() {
+        past(null, DefaultSeed.RENT, PaymentMethod.BANK_TRANSFER)
+        repeat(3) { past(null, DefaultSeed.RENT, PaymentMethod.OTHER, source = TxnSource.RECURRING) }
+        val vm = vm()
+        vm.setCategory(DefaultSeed.RENT)
+        assertEquals(PaymentMethod.BANK_TRANSFER, vm.form().paymentMethod)
+    }
+
+    @Test fun `unconfirmed, unknown and archived payments aren't learned`() {
+        val old = runBlocking { accounts.add(Account(name = "Old", type = AccountType.SAVINGS)).also { accounts.setArchived(it, true) } }
+        past(null, DefaultSeed.FOOD, PaymentMethod.CASH)
+        repeat(2) { past(null, DefaultSeed.FOOD, PaymentMethod.CREDIT_CARD, status = TxnStatus.UNVERIFIED) }
+        repeat(2) { past(null, DefaultSeed.FOOD, PaymentMethod.OTHER, source = TxnSource.SMS) }
+        repeat(2) { past(null, DefaultSeed.FOOD, PaymentMethod.DEBIT_CARD, old) }
+        assertEquals(PaymentMethod.CASH, vm().form().paymentMethod)
+    }
+
+    @Test fun `editing changes nothing by itself, and a transfer starts without a learned account`() {
+        val bank = runBlocking { accounts.add(Account(name = "Bank", type = AccountType.SAVINGS)) }
+        repeat(3) { past(null, DefaultSeed.GROCERIES, PaymentMethod.UPI, bank) }
+        val id = runBlocking { (txns.add(expense().copy(paymentMethod = PaymentMethod.CASH)) as InsertResult.Inserted).id }
+        val edit = vm(id = id)
+        edit.setCategory(DefaultSeed.GROCERIES)
+        assertEquals(PaymentMethod.CASH, edit.form().paymentMethod)
+        assertNull(edit.form().accountId)
+
+        val new = vm()
+        assertEquals(bank, new.form().accountId)
+        new.setType(TxnType.TRANSFER)
+        assertNull(new.form().accountId)
     }
 }

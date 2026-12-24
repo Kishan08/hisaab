@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
@@ -148,15 +150,16 @@ private fun OverviewTiles(ui: HomeUiState, monthName: String) {
         )
         notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        HisaabTile(Modifier.weight(1f), containerColor = c.incomeTone.container, contentColor = c.incomeTone.content) {
+    // Both tiles take the height of the taller one.
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        HisaabTile(Modifier.weight(1f).fillMaxHeight(), containerColor = c.incomeTone.container, contentColor = c.incomeTone.content) {
             Text("Income", style = MaterialTheme.typography.labelLarge)
             Text(money(summary.income), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             ui.lastMonth?.let { Text("Last month ${money(it.income)}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         val tone = c.tone(CategoryTone.VIOLET)
         val (label, value, note) = savedParts(summary)
-        HisaabTile(Modifier.weight(1f), containerColor = tone.container, contentColor = tone.content) {
+        HisaabTile(Modifier.weight(1f).fillMaxHeight(), containerColor = tone.container, contentColor = tone.content) {
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(note ?: "More than your income", style = MaterialTheme.typography.bodySmall)

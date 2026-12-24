@@ -12,17 +12,15 @@ import app.hisaab.core.model.TxnGroup
 import app.hisaab.core.model.TxnType
 import app.hisaab.core.model.TxnValidationError
 import app.hisaab.core.model.requiredCategoryKind
-import app.hisaab.core.ui.AppMessage
-import app.hisaab.core.ui.AppMessages
 import app.hisaab.core.ui.SnapshotValue
 import app.hisaab.domain.repository.AccountRepository
 import app.hisaab.domain.repository.CategoryRepository
 import app.hisaab.domain.repository.DuplicateNameException
-import app.hisaab.domain.repository.LearnedRule
 import app.hisaab.domain.repository.MerchantRuleRepository
 import app.hisaab.domain.repository.TransactionRepository
 import app.hisaab.domain.repository.TxnGroupRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import app.hisaab.domain.transactions.EntryHistory
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +42,8 @@ data class EditorState(
     /** Errors are only shown after the first save attempt, so an empty form isn't covered in red. */
     val showErrors: Boolean = false,
     val suggestedCategoryId: Long? = null,
+    /** Past names matching what is typed in the merchant field. */
+    val merchantSuggestions: List<String> = emptyList(),
     val saving: Boolean = false,
     val done: Boolean = false,
     val message: String? = null,
@@ -58,6 +58,8 @@ data class EditorUiState(
     /** Active groups, plus the transaction's own group even if archived. */
     val groups: List<TxnGroup> = emptyList(),
     val today: LocalDate = LocalDate.MIN,
+    /** Category ids by how often they're used for the current type. */
+    val frequentCategoryIds: List<Long> = emptyList(),
 )
 
 @HiltViewModel
@@ -69,7 +71,6 @@ class TransactionEditorViewModel @Inject constructor(
     private val rules: MerchantRuleRepository,
     private val groupRepository: TxnGroupRepository,
     private val clock: Clock,
-    private val messages: AppMessages,
 ) : ViewModel() {
 
     private val editId: Long = savedState.get<Long>("id") ?: 0L
@@ -82,6 +83,8 @@ class TransactionEditorViewModel @Inject constructor(
     val editor = SnapshotValue(EditorState(isEdit = editId != 0L))
     private var categoryTouched = false
     private var methodTouched = false
+    private var accountTouched = false
+    private var history = EntryHistory()
     private var suggestJob: Job? = null
 
     val state: StateFlow<EditorUiState> = combine(
@@ -100,11 +103,13 @@ class TransactionEditorViewModel @Inject constructor(
             // An archived group stays listed while it's the transaction's own, so switching away and back is possible.
             groups = allGroups.filter { !it.isArchived || it.id == form?.groupId || it.id == e.original?.groupId || it.id == initialGroupId },
             today = LocalDate.now(clock),
+            frequentCategoryIds = form?.let { history.frequentCategories(it.type) }.orEmpty(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EditorUiState(today = LocalDate.now(clock)))
 
     init {
         viewModelScope.launch {
+            history = transactions.entryHistory()
             if (editId != 0L) {
                 val t = transactions.get(editId)
                 if (t == null) {
@@ -114,6 +119,7 @@ class TransactionEditorViewModel @Inject constructor(
                 // An existing choice counts as the user's: don't replace it with a suggestion.
                 categoryTouched = true
                 methodTouched = true
+                accountTouched = true
                 editor.update { it.copy(loading = false, form = TransactionForm.from(t), original = t) }
             } else {
                 val now = ZonedDateTime.now(clock)
@@ -121,12 +127,14 @@ class TransactionEditorViewModel @Inject constructor(
                 editor.update {
                     it.copy(
                         loading = false,
-                        form = TransactionForm(
-                            type = initialType,
-                            date = now.toLocalDate(),
-                            time = LocalTime.of(now.hour, now.minute),
-                            paymentMethod = PaymentMethod.UPI,
-                            groupId = presetGroup,
+                        form = withLearnedPayment(
+                            TransactionForm(
+                                type = initialType,
+                                date = now.toLocalDate(),
+                                time = LocalTime.of(now.hour, now.minute),
+                                paymentMethod = PaymentMethod.UPI,
+                                groupId = presetGroup,
+                            ),
                         ),
                     )
                 }
@@ -143,15 +151,17 @@ class TransactionEditorViewModel @Inject constructor(
         if (old.type == type) return
         val keepCategory = old.type.requiredCategoryKind() == type.requiredCategoryKind()
         if (!keepCategory) categoryTouched = false
-        edit {
+        editLearning {
             it.copy(
                 type = type,
                 categoryId = if (keepCategory) it.categoryId else null,
+                // An account the user didn't choose shouldn't become the source of a transfer.
+                accountId = if (type == TxnType.TRANSFER && !accountTouched) null else it.accountId,
                 toAccountId = if (type == TxnType.TRANSFER) it.toAccountId else null,
                 countInNextMonth = type == TxnType.INCOME && it.countInNextMonth,
             )
         }
-        editor.update { it.copy(suggestedCategoryId = null) }
+        editor.update { it.copy(suggestedCategoryId = null, merchantSuggestions = emptyList()) }
         if (!keepCategory) suggestCategory(old.merchant)
     }
 
@@ -163,15 +173,12 @@ class TransactionEditorViewModel @Inject constructor(
 
     fun setCategory(id: Long) {
         categoryTouched = true
-        edit { it.copy(categoryId = id) }
+        editLearning { it.copy(categoryId = id) }
     }
 
     fun setAccount(id: Long?) {
-        edit { form ->
-            val method = if (methodTouched) form.paymentMethod
-            else TransactionForm.defaultMethodFor(state.value.accounts.firstOrNull { it.id == id }?.type)
-            form.copy(accountId = id, paymentMethod = method)
-        }
+        accountTouched = true
+        editLearning { it.copy(accountId = id) }
     }
 
     fun setToAccount(id: Long?) = edit { it.copy(toAccountId = id) }
@@ -195,12 +202,20 @@ class TransactionEditorViewModel @Inject constructor(
 
     fun setPaymentMethod(method: PaymentMethod) {
         methodTouched = true
-        edit { it.copy(paymentMethod = method) }
+        editLearning { it.copy(paymentMethod = method) }
     }
 
     fun setMerchant(text: String) {
-        edit { it.copy(merchant = text.take(80)) }
+        editLearning { it.copy(merchant = text.take(80)) }
+        editor.update { e -> e.copy(merchantSuggestions = e.form?.let { history.merchants(it.type, text) }.orEmpty()) }
         suggestCategory(text)
+    }
+
+    /** A past name was tapped: fill in everything known about it right away. */
+    fun pickMerchant(name: String) {
+        editLearning { it.copy(merchant = name) }
+        editor.update { it.copy(merchantSuggestions = emptyList()) }
+        suggestCategory(name, debounceMs = 0)
     }
 
     fun setNotes(text: String) = edit { it.copy(notes = text.take(500)) }
@@ -209,22 +224,53 @@ class TransactionEditorViewModel @Inject constructor(
     fun setCountInNextMonth(value: Boolean) = edit { it.copy(countInNextMonth = value) }
     fun messageShown() = editor.update { it.copy(message = null) }
 
-    /** Fills the category from merchant rules while the user hasn't picked one. Read-only: no hit recorded. */
-    private fun suggestCategory(merchant: String) {
+    /**
+     * Fills the category from merchant rules, or else from the last time this merchant was used, while the user
+     * hasn't picked one. Read-only: no hit recorded.
+     */
+    private fun suggestCategory(merchant: String, debounceMs: Long = SUGGEST_DEBOUNCE_MS) {
         suggestJob?.cancel()
         if (merchant.isBlank()) {
-            editor.update { it.copy(suggestedCategoryId = null) }
+            applySuggestion(null)
             return
         }
         suggestJob = viewModelScope.launch {
-            delay(SUGGEST_DEBOUNCE_MS)
-            val form = editor.value.form ?: return@launch
-            val kind = form.type.requiredCategoryKind() ?: return@launch
-            val rule = rules.suggest(merchant)
-            val suggestion = rule?.categoryId?.takeIf { id -> state.value.categories.any { it.id == id && it.kind == kind } }
-            editor.update { it.copy(suggestedCategoryId = suggestion) }
-            if (suggestion != null && !categoryTouched) edit { it.copy(categoryId = suggestion) }
+            delay(debounceMs)
+            val type = editor.value.form?.type ?: return@launch
+            val kind = type.requiredCategoryKind() ?: return@launch
+            val suggestion = listOf(rules.suggest(merchant)?.categoryId, history.categoryFor(type, merchant))
+                .firstOrNull { id -> id != null && state.value.categories.any { it.id == id && it.kind == kind } }
+            applySuggestion(suggestion)
         }
+    }
+
+    /** A category filled in for an earlier merchant goes away with it; one the user picked stays. */
+    private fun applySuggestion(categoryId: Long?) {
+        editor.update { it.copy(suggestedCategoryId = categoryId) }
+        if (!categoryTouched) editLearning { it.copy(categoryId = categoryId) }
+    }
+
+    /** Edits the form, then refreshes the payment defaults that depend on it. */
+    private fun editLearning(block: (TransactionForm) -> TransactionForm) = edit { withLearnedPayment(block(it)) }
+
+    /** Fills payment method and account from past entries, leaving whatever the user picked. */
+    private fun withLearnedPayment(form: TransactionForm): TransactionForm {
+        if (!form.usesCategory || (methodTouched && accountTouched)) return form
+        val learned = history.payment(
+            type = form.type,
+            merchant = form.merchant,
+            categoryId = form.categoryId,
+            parentCategoryId = state.value.categories.firstOrNull { it.id == form.categoryId }?.parentId,
+        ) { (!methodTouched || it.method == form.paymentMethod) && (!accountTouched || it.accountId == form.accountId) }
+        return form.copy(
+            paymentMethod = when {
+                methodTouched -> form.paymentMethod
+                learned != null -> learned.method
+                accountTouched -> TransactionForm.defaultMethodFor(state.value.accounts.firstOrNull { it.id == form.accountId }?.type)
+                else -> PaymentMethod.UPI
+            },
+            accountId = if (accountTouched) form.accountId else learned?.accountId,
+        )
     }
 
     fun save() {
@@ -256,25 +302,7 @@ class TransactionEditorViewModel @Inject constructor(
         val categoryId = form.categoryId ?: return
         if (merchant.isEmpty() || !form.usesCategory || !categoryTouched || categoryId == suggested) return
         if (merchantAndCategoryUnchanged(form)) return
-        val learned = rules.learn(merchant, categoryId) ?: return
-        announce(learned)
-    }
-
-    /** Says what the pick changed beyond this transaction, with Undo. Nothing to say if only this row changed. */
-    private fun announce(learned: LearnedRule) {
-        if (!learned.ruleChanged && learned.moved.isEmpty()) return
-        val category = state.value.categories.firstOrNull { it.id == learned.categoryId }?.name ?: "this category"
-        val n = learned.moved.size
-        val text = when (n) {
-            0 -> "“${learned.merchant}” will go to $category from now on"
-            1 -> "Also moved 1 earlier “${learned.merchant}” transaction to $category"
-            else -> "Also moved $n earlier “${learned.merchant}” transactions to $category"
-        }
-        messages.show(
-            AppMessage(text, actionLabel = "Undo") {
-                if (rules.undoLearn(learned)) messages.show(AppMessage("Undone"))
-            },
-        )
+        rules.learn(merchant, categoryId)
     }
 
     /** Editing an old row without touching merchant or category shouldn't create rules. */

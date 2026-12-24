@@ -3,8 +3,6 @@ package app.hisaab.feature.groups
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,11 +17,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,7 +45,9 @@ import app.hisaab.core.model.TxnGroup
 import app.hisaab.core.ui.ColourPicker
 import app.hisaab.core.ui.IconPicker
 import app.hisaab.core.ui.AppIcons
-import app.hisaab.core.ui.SectionLabel
+import app.hisaab.core.ui.PickerItem
+import app.hisaab.core.ui.PickerSection
+import app.hisaab.core.ui.PickerSheet
 import app.hisaab.core.ui.tonePair
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -132,31 +131,43 @@ fun GroupListRow(
     }
 }
 
-/** Optional group choice in the transaction editor: None, each active group, and "New group". */
-@OptIn(ExperimentalLayoutApi::class)
+/** Optional group choice in the transaction editor: one row that opens a sheet with None, the groups and "New group". */
 @Composable
 fun GroupPicker(groups: List<TxnGroup>, selectedId: Long?, onSelect: (Long?) -> Unit, onNew: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Group (optional)")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = selectedId == null, onClick = { onSelect(null) }, label = { Text("None") })
-            groups.forEach { g ->
-                val tone = tonePair(g.color)
-                FilterChip(
-                    selected = g.id == selectedId,
-                    onClick = { onSelect(if (g.id == selectedId) null else g.id) },
-                    label = { Text(g.name + if (g.isArchived) " (archived)" else "") },
-                    leadingIcon = {
-                        Icon(AppIcons.forKey(g.icon), contentDescription = null, tint = tone.content, modifier = Modifier.size(18.dp))
-                    },
-                )
-            }
-            AssistChip(
-                onClick = onNew,
-                label = { Text("New group") },
-                leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+    var open by rememberSaveable { mutableStateOf(false) }
+    val selected = groups.firstOrNull { it.id == selectedId }
+    fun name(g: TxnGroup) = g.name + if (g.isArchived) " (archived)" else ""
+    OutlinedCard(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            GroupBadge(selected, size = 32)
+            Text(
+                "Group: ${selected?.let(::name) ?: "None"}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
+            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+    if (open) {
+        val none = PickerItem(null, "None", "none", CategoryTone.SLATE.name)
+        PickerSheet(
+            title = "Choose a group",
+            sections = listOf(PickerSection(null, listOf(none) + groups.map { PickerItem(it.id, name(it), it.icon, it.color) })),
+            selectedId = selectedId,
+            onPick = { onSelect(it); open = false },
+            onDismiss = { open = false },
+            action = {
+                TextButton(onClick = { open = false; onNew() }) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                    Text("New group")
+                }
+            },
+        )
     }
 }
 

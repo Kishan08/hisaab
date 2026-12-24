@@ -181,63 +181,21 @@ class CategoryAndRuleRepositoryTest : DbTest() {
 
     @Test fun `nothing is learned from a channel name or a pick of Other`() = runTest {
         val before = db.merchantRuleDao().count()
-        assertNull(rules.learn("UPI Payment", DefaultSeed.FOOD))
-        assertNull(rules.learn("ATM MG Road", DefaultSeed.FOOD))
-        assertNull(rules.learn("Swiggy", DefaultSeed.OTHER_EXPENSE))
+        rules.learn("UPI Payment", DefaultSeed.FOOD)
+        rules.learn("ATM MG Road", DefaultSeed.FOOD)
+        rules.learn("Swiggy", DefaultSeed.OTHER_EXPENSE)
         assertEquals(before, db.merchantRuleDao().count())
     }
 
-    @Test fun `learning moves earlier uncategorised transactions of the same kind`() = runTest {
+    @Test fun `learning leaves existing transactions alone`() = runTest {
         val inOther = addTxn(expense(categoryId = DefaultSeed.OTHER_EXPENSE).copy(merchant = "SWIGGY"))
         val inFood = addTxn(expense(categoryId = DefaultSeed.FOOD))
-        val otherMerchant = addTxn(expense(categoryId = DefaultSeed.OTHER_EXPENSE).copy(merchant = "Zomato"))
-        val income = addTxn(expense(categoryId = DefaultSeed.OTHER_INCOME, type = TxnType.INCOME))
 
-        val learned = rules.learn("Swiggy", DefaultSeed.GROCERIES)!!
-        assertEquals(setOf(inOther), learned.moved.keys)
-        assertTrue(learned.ruleChanged)
-        assertEquals(DefaultSeed.GROCERIES, txns.get(inOther)!!.categoryId)
-        assertEquals(DefaultSeed.FOOD, txns.get(inFood)!!.categoryId) // filed by the user: left alone
-        assertEquals(DefaultSeed.OTHER_EXPENSE, txns.get(otherMerchant)!!.categoryId)
-        assertEquals(DefaultSeed.OTHER_INCOME, txns.get(income)!!.categoryId) // money in isn't a grocery
-    }
-
-    @Test fun `undo restores the rule and the moved transactions`() = runTest {
-        val moved = addTxn(expense(categoryId = DefaultSeed.OTHER_EXPENSE))
-        val learned = rules.learn("Swiggy", DefaultSeed.GROCERIES)!!
-
-        assertTrue(rules.undoLearn(learned))
-        assertEquals(DefaultSeed.OTHER_EXPENSE, txns.get(moved)!!.categoryId)
-        assertEquals(DefaultSeed.FOOD, rules.categorize("Swiggy")!!.categoryId) // back to the built-in rule
-        assertTrue(db.merchantRuleDao().getAll().none { it.origin == RuleOrigin.LEARNED })
-    }
-
-    @Test fun `undo restores a previously learned rule and keeps later edits`() = runTest {
         rules.learn("Swiggy", DefaultSeed.GROCERIES)
-        val a = addTxn(expense(categoryId = DefaultSeed.OTHER_EXPENSE))
-        val b = addTxn(expense(categoryId = DefaultSeed.OTHER_EXPENSE))
-        val learned = rules.learn("Swiggy", DefaultSeed.ENTERTAINMENT)!!
-        txns.update(txns.get(b)!!.copy(categoryId = DefaultSeed.TRAVEL)) // changed again by hand
 
-        assertTrue(rules.undoLearn(learned))
         assertEquals(DefaultSeed.GROCERIES, rules.categorize("Swiggy")!!.categoryId)
-        assertEquals(DefaultSeed.OTHER_EXPENSE, txns.get(a)!!.categoryId)
-        assertEquals(DefaultSeed.TRAVEL, txns.get(b)!!.categoryId)
-    }
-
-    @Test fun `undo does nothing once the merchant was re-learned`() = runTest {
-        val first = rules.learn("Swiggy", DefaultSeed.GROCERIES)!!
-        rules.learn("Swiggy", DefaultSeed.ENTERTAINMENT)
-        assertFalse(rules.undoLearn(first))
-        assertEquals(DefaultSeed.ENTERTAINMENT, rules.categorize("Swiggy")!!.categoryId)
-    }
-
-    @Test fun `re-picking the same category still moves stragglers but changes no rule`() = runTest {
-        rules.learn("Swiggy", DefaultSeed.GROCERIES)
-        val late = addTxn(expense(categoryId = DefaultSeed.OTHER_EXPENSE))
-        val again = rules.learn("swiggy", DefaultSeed.GROCERIES)!!
-        assertFalse(again.ruleChanged)
-        assertEquals(setOf(late), again.moved.keys)
+        assertEquals(DefaultSeed.OTHER_EXPENSE, txns.get(inOther)!!.categoryId)
+        assertEquals(DefaultSeed.FOOD, txns.get(inFood)!!.categoryId)
     }
 
     private fun userRule(pattern: String, category: Long, type: MatchType = MatchType.CONTAINS, shownAs: String? = null) =
@@ -273,15 +231,13 @@ class CategoryAndRuleRepositoryTest : DbTest() {
         try { rules.save(userRule("  ", DefaultSeed.FOOD)); fail("empty pattern saved") } catch (_: IllegalArgumentException) {}
     }
 
-    @Test fun `changing the category of a renamed merchant updates the rule that renamed it`() = runTest {
+    @Test fun `picking a category never changes a rule the user wrote`() = runTest {
         rules.save(userRule("amzn mktp", DefaultSeed.SHOPPING, shownAs = "Amazon"))
-        val learned = rules.learn("Amazon", DefaultSeed.GROCERIES)!!
-        assertEquals(DefaultSeed.GROCERIES, rules.categorize("AMZN MKTP IN")!!.categoryId) // the raw name of future SMS
-        assertTrue(db.merchantRuleDao().getAll().none { it.origin == RuleOrigin.LEARNED && it.pattern == "amazon" })
-
-        assertTrue(rules.undoLearn(learned))
-        assertEquals(DefaultSeed.SHOPPING, rules.categorize("AMZN MKTP IN")!!.categoryId)
-        assertEquals(RuleOrigin.USER, db.merchantRuleDao().getAll().first { it.pattern == "amzn mktp" }.origin)
+        rules.save(userRule("chai wala", DefaultSeed.FOOD, MatchType.EXACT))
+        val before = db.merchantRuleDao().getAll()
+        rules.learn("Amazon", DefaultSeed.GROCERIES) // the name the rule gave
+        rules.learn("Chai Wala", DefaultSeed.GROCERIES) // the rule's own pattern
+        assertEquals(before, db.merchantRuleDao().getAll())
     }
 
     @Test fun `deleting a rule leaves filed transactions alone`() = runTest {

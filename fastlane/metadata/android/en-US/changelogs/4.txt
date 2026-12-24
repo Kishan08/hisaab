@@ -1,0 +1,9 @@
+• Past names are suggested while you type who you paid
+• Payment method and account are filled in from how you usually pay
+• Your most used categories come first, with search for the rest
+• Groups open in a tidy list
+• Clear button for "Paid to"
+• No more message about where a payee will be filed
+• Account digits are no longer shown twice
+• Income and Saved cards on Home have the same height
+• Choosing a category for a payee now affects only future entries, not past ones

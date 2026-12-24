@@ -65,6 +65,7 @@ import app.hisaab.domain.recurring.RecurringSchedule
 import app.hisaab.domain.repository.AccountRepository
 import app.hisaab.domain.repository.CategoryRepository
 import app.hisaab.domain.repository.TransactionRepository
+import app.hisaab.domain.transactions.EntryHistory
 import app.hisaab.feature.transactions.editor.AccountDropdown
 import app.hisaab.feature.transactions.editor.CategoryPicker
 import app.hisaab.feature.transactions.editor.TransactionForm
@@ -134,8 +135,11 @@ class RecurringEditorViewModel @Inject constructor(
     val accounts: StateFlow<List<Account>> =
         accounts.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private var history = EntryHistory()
+
     init {
         viewModelScope.launch {
+            history = transactions.entryHistory()
             when {
                 id != 0L -> {
                     val rule = repo.get(id)
@@ -200,6 +204,8 @@ class RecurringEditorViewModel @Inject constructor(
     fun setPayments(v: String) = edit(F_PAYMENTS) { it.copy(paymentsText = v.filter(Char::isDigit).take(3)) }
     fun setNotes(v: String) = edit { it.copy(notes = v.take(200)) }
     fun messageShown() = local.update { it.copy(message = null) }
+
+    fun frequentCategoryIds(type: TxnType): List<Long> = history.frequentCategories(type)
 
     private fun suggestNextMonth(day: Int) = day >= RecurringSchedule.NEXT_MONTH_SUGGESTED_FROM_DAY
 
@@ -403,7 +409,7 @@ private fun EditorBody(ui: RecurringEditorUiState, viewModel: RecurringEditorVie
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(),
         )
-        CategoryPicker(categories, form.categoryId, null, ui.errors[RecurringEditorViewModel.F_CATEGORY], viewModel::setCategory)
+        CategoryPicker(categories, form.categoryId, viewModel.frequentCategoryIds(form.type), null, ui.errors[RecurringEditorViewModel.F_CATEGORY], viewModel::setCategory)
 
         OptionDropdown("Day of the month", (1..31).toList(), form.dayOfMonth, { if (it == 31) "31 or last day" else it.toString() }, viewModel::setDay)
         if (form.dayOfMonth > 28) {

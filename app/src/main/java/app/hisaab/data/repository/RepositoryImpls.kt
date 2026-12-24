@@ -32,11 +32,13 @@ import app.hisaab.domain.repository.CategoryRepository
 import app.hisaab.domain.repository.DuplicateNameException
 import app.hisaab.domain.repository.DuplicateReason
 import app.hisaab.domain.repository.InsertResult
-import app.hisaab.domain.repository.LearnedRule
 import app.hisaab.domain.repository.RuleApplied
 import app.hisaab.domain.repository.MerchantRuleRepository
 import app.hisaab.domain.repository.TransactionRepository
 import app.hisaab.domain.repository.TxnGroupRepository
+import app.hisaab.domain.transactions.EntryHistory
+import app.hisaab.domain.transactions.PastEntry
+import app.hisaab.domain.transactions.Payment
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
@@ -155,6 +157,12 @@ class RoomTransactionRepository @Inject constructor(
 
     override fun observeUnverifiedCount() = dao.observeCountByStatus(TxnStatus.UNVERIFIED)
 
+    override suspend fun entryHistory() = EntryHistory(
+        dao.pastEntries(HISTORY_LIMIT).map {
+            PastEntry(it.type, it.merchant, it.categoryId, it.parentCategoryId, Payment(it.paymentMethod, it.accountId), it.paymentKnown)
+        },
+    )
+
     override suspend fun confirm(id: Long) {
         dao.setStatus(id, TxnStatus.VERIFIED, clock.millis())
     }
@@ -165,6 +173,8 @@ class RoomTransactionRepository @Inject constructor(
 
     companion object {
         val SMS_TWIN_WINDOW: Duration = Duration.ofMinutes(2)
+        /** Recent enough to reflect habits, and bounded so opening the editor stays fast. */
+        const val HISTORY_LIMIT = 2_000
     }
 }
 
@@ -363,90 +373,28 @@ class RoomMerchantRuleRepository @Inject constructor(
     override suspend fun suggest(merchant: String): MerchantRule? =
         MerchantRuleMatcher.bestMatch(merchant, dao.getAll().map { it.toModel() })
 
-    override suspend fun learn(merchant: String, categoryId: Long): LearnedRule? {
-        if (categoryId == DefaultSeed.OTHER_EXPENSE || categoryId == DefaultSeed.OTHER_INCOME) return null
-        val learned = MerchantRuleMatcher.learnedRuleFor(merchant, categoryId) ?: return null
-        return db.withTransaction {
-            val category = db.categoryDao().getById(categoryId) ?: return@withTransaction null
+    override suspend fun learn(merchant: String, categoryId: Long) {
+        if (categoryId == DefaultSeed.OTHER_EXPENSE || categoryId == DefaultSeed.OTHER_INCOME) return
+        val learned = MerchantRuleMatcher.learnedRuleFor(merchant, categoryId) ?: return
+        db.withTransaction {
+            if (db.categoryDao().getById(categoryId) == null) return@withTransaction
             val now = clock.millis()
-            // A name the user's own rule gave ("Amazon" for "AMZN MKTP IN"): future messages carry the raw name, so
-            // an EXACT rule on "amazon" would never match them. Update the category of the rule that renamed it instead.
-            renamingRule(merchant)?.let { rule ->
-                return@withTransaction learnIntoUserRule(rule, merchant, categoryId, category.kind, now)
-            }
+            // The user's own rule gave this name ("Amazon" for "AMZN MKTP IN"), so its category is theirs to change.
+            if (isNamedByUserRule(merchant)) return@withTransaction
             val existing = dao.find(learned.pattern, learned.matchType)
-            // A rule the user wrote for this pattern is theirs to change; built-in/learned rules are overridden.
-            if (existing?.origin == RuleOrigin.USER) return@withTransaction null
-            val ruleChanged = existing == null || existing.categoryId != categoryId || existing.origin != RuleOrigin.LEARNED
             when {
                 existing == null -> dao.insert(learned.toEntity(now))
-                ruleChanged -> dao.update(
+                // A rule the user wrote for this pattern is theirs to change; built-in/learned rules are overridden.
+                existing.origin == RuleOrigin.USER -> Unit
+                existing.categoryId != categoryId || existing.origin != RuleOrigin.LEARNED -> dao.update(
                     existing.copy(categoryId = categoryId, origin = learned.origin, displayName = learned.displayName, updatedAt = now),
                 )
             }
-            val moved = refileEarlier(learned.pattern, categoryId, category.kind, now)
-            LearnedRule(
-                merchant = merchant.trim(),
-                categoryId = categoryId,
-                pattern = learned.pattern,
-                previous = existing?.toModel(),
-                moved = moved,
-                ruleChanged = ruleChanged,
-            )
         }
     }
 
-    private suspend fun renamingRule(merchant: String): MerchantRuleEntity? {
-        val name = merchant.trim()
-        return dao.getAll().firstOrNull { it.origin == RuleOrigin.USER && it.displayName?.equals(name, ignoreCase = true) == true }
-    }
-
-    private suspend fun learnIfChanged(rule: MerchantRuleEntity, categoryId: Long, now: Long): Boolean {
-        if (rule.categoryId == categoryId) return false
-        dao.update(rule.copy(categoryId = categoryId, updatedAt = now))
-        return true
-    }
-
-    private suspend fun learnIntoUserRule(rule: MerchantRuleEntity, merchant: String, categoryId: Long, kind: CategoryKind, now: Long): LearnedRule {
-        val changed = learnIfChanged(rule, categoryId, now)
-        return LearnedRule(
-            merchant = merchant.trim(),
-            categoryId = categoryId,
-            pattern = rule.pattern,
-            matchType = rule.matchType,
-            previous = rule.toModel(),
-            moved = refileEarlier(MerchantNormalizer.normalize(merchant), categoryId, kind, now),
-            ruleChanged = changed,
-        )
-    }
-
-    /** Moves same-kind transactions from this merchant that are still in "Other" (or have no category). */
-    private suspend fun refileEarlier(pattern: String, categoryId: Long, kind: CategoryKind, now: Long): Map<Long, Long?> {
-        val types = TxnType.entries.filter { it.requiredCategoryKind() == kind }
-        val fallback = if (kind == CategoryKind.EXPENSE) DefaultSeed.OTHER_EXPENSE else DefaultSeed.OTHER_INCOME
-        val rows = db.transactionDao().uncategorisedWithMerchant(types, fallback)
-            .filter { MerchantNormalizer.normalize(it.merchant) == pattern }
-        rows.groupBy { it.categoryId }.forEach { (from, group) ->
-            group.map { it.id }.chunked(SQL_CHUNK).forEach { ids -> db.transactionDao().moveCategory(ids, from, categoryId, now) }
-        }
-        return rows.associate { it.id to it.categoryId }
-    }
-
-    override suspend fun undoLearn(learned: LearnedRule): Boolean = db.withTransaction {
-        val current = dao.find(learned.pattern, learned.matchType)
-        // Changed again since (by another pick or by the user): that newer choice stands.
-        if (current == null || current.categoryId != learned.categoryId) return@withTransaction false
-        val now = clock.millis()
-        if (learned.ruleChanged) {
-            val previous = learned.previous
-            if (previous == null) dao.delete(current.id)
-            else dao.update(current.copy(categoryId = previous.categoryId, origin = previous.origin, displayName = previous.displayName, updatedAt = now))
-        }
-        learned.moved.entries.groupBy({ it.value }, { it.key }).forEach { (from, ids) ->
-            ids.chunked(SQL_CHUNK).forEach { chunk -> db.transactionDao().moveCategory(chunk, learned.categoryId, from, now) }
-        }
-        true
-    }
+    private suspend fun isNamedByUserRule(merchant: String): Boolean =
+        dao.getAll().any { it.origin == RuleOrigin.USER && it.displayName.equals(merchant.trim(), ignoreCase = true) }
 
     override suspend fun get(id: Long): MerchantRule? = dao.getById(id)?.toModel()
 

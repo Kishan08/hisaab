@@ -1,0 +1,7 @@
+• Past names are suggested while you type who you paid
+• Payment method and account follow how you usually pay
+• Most used categories first, with search for the rest
+• Groups open in a tidy list
+• Choosing a category for a payee affects only future entries and never changes your own rules
+• Recurring entries no longer affect the suggested payment method
+• Account digits are no longer shown twice
