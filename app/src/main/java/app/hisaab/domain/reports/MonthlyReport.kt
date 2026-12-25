@@ -3,6 +3,7 @@ package app.hisaab.domain.reports
 import app.hisaab.core.model.Category
 import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnGroup
+import app.hisaab.core.model.parts
 import app.hisaab.domain.analytics.IntMath
 import app.hisaab.domain.analytics.InsightGenerator
 import app.hisaab.domain.analytics.Ledger
@@ -282,8 +283,10 @@ object ReportBuilder {
     fun sourcesFor(ledger: Ledger, month: YearMonth): List<ReportSource> =
         ledger.counted.filter { it.attributedMonth == month }.map { ReportSource(it.id, signature(it)) }.sortedBy { it.id }
 
+    /** Items are added only when there are some, so reports saved before bills had items still match. */
     private fun signature(t: Transaction): Int =
-        "${t.amount.minor}|${t.type}|${t.categoryId}|${t.paymentMethod}|${t.occurredAt.atZone(t.zoneId).toLocalDate()}".hashCode()
+        ("${t.amount.minor}|${t.type}|${t.categoryId}|${t.paymentMethod}|${t.occurredAt.atZone(t.zoneId).toLocalDate()}" +
+            t.parts().takeIf { t.lines.isNotEmpty() }?.joinToString("") { "|${it.categoryId}=${it.amount.minor}" }.orEmpty()).hashCode()
 
     /** How many counted transactions in the month were added, removed or changed since the report was made. */
     fun changesSince(report: MonthlyReport, current: List<ReportSource>): Int {

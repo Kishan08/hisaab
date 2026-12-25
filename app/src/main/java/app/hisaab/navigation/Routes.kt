@@ -3,9 +3,11 @@ package app.hisaab.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Settings
@@ -14,12 +16,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
 @Serializable data object TransactionsRoute
+@Serializable data object ScanRoute
 @Serializable data object InsightsRoute
 @Serializable data object SettingsRoute
 
 /** Add when [id] is 0, otherwise edit. [type] is a TxnType name; property names are read by the view model. */
-/** [groupId] preselects a group for a new transaction ("Add to this group"). */
-@Serializable data class TransactionEditorRoute(val type: String = "EXPENSE", val id: Long = 0, val groupId: Long = 0)
+/** [groupId] preselects a group for a new transaction ("Add to this group"). [shared] reads the waiting image, scanned here or shared by another app. */
+@Serializable data class TransactionEditorRoute(val type: String = "EXPENSE", val id: Long = 0, val groupId: Long = 0, val shared: Boolean = false)
 @Serializable data class TransactionDetailRoute(val id: Long)
 @Serializable data object CategoriesRoute
 @Serializable data class CategoryEditorRoute(val kind: String = "EXPENSE", val id: Long = 0, val parentId: Long = 0)
@@ -71,6 +74,7 @@ enum class TopLevelDestination(
 ) {
     HOME(HomeRoute, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
     TRANSACTIONS(TransactionsRoute, "Activity", Icons.AutoMirrored.Rounded.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
+    SCAN(ScanRoute, "Scan", Icons.Rounded.DocumentScanner, Icons.Outlined.DocumentScanner),
     INSIGHTS(InsightsRoute, "Insights", Icons.Rounded.Insights, Icons.Outlined.Insights),
     SETTINGS(SettingsRoute, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
 }

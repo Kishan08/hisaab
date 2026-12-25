@@ -156,7 +156,7 @@ class Notifier @Inject constructor(
         val builder = NotificationCompat.Builder(context, CHANNEL_REVIEW)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("$amount${name?.let { " ($it)" }.orEmpty()} already logged?")
-            .setContentText("A bank SMS and a recurring entry look like one payment. Not counted until you choose.")
+            .setContentText("A bank SMS and an entry you already have look like one payment. Not counted until you choose.")
             .setContentIntent(openUri("hisaab://transaction/$transactionId", id))
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

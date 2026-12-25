@@ -7,7 +7,9 @@ import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnGroup
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
+import app.hisaab.core.model.parts
 import app.hisaab.core.model.sum
+import app.hisaab.core.model.within
 import java.time.Duration
 import java.time.Instant
 import java.time.YearMonth
@@ -52,7 +54,7 @@ object TransactionQuery {
 
         val matched = transactions.filter { t ->
             (filter.types.isEmpty() || t.type in filter.types) &&
-                (categoryIds.isEmpty() || t.categoryId in categoryIds) &&
+                (categoryIds.isEmpty() || t.within(categoryIds) != null) &&
                 (filter.accountIds.isEmpty() || t.accountId in filter.accountIds || t.toAccountId in filter.accountIds) &&
                 (filter.groupIds.isEmpty() || t.groupId in filter.groupIds) &&
                 (filter.statuses.isEmpty() || t.status in filter.statuses) &&
@@ -78,11 +80,11 @@ object TransactionQuery {
         return ids + categories.filter { it.parentId in ids }.map { it.id }
     }
 
-    /** Text fields, category and group name, case-insensitive; a number also matches the amount ("486" finds ₹486). */
+    /** Text fields, items, category and group name, case-insensitive; a number also matches the amount ("486" finds ₹486). */
     private fun matchesText(t: Transaction, needle: String, names: Map<Long, String>, groupNames: Map<Long, String>): Boolean {
         val fields = listOfNotNull(
             t.merchant, t.description, t.notes, t.categoryId?.let(names::get), t.groupId?.let(groupNames::get), t.smsSender,
-        )
+        ) + t.lines.flatMap { listOfNotNull(it.name, it.categoryId?.let(names::get)) }
         if (fields.any { it.contains(needle, ignoreCase = true) }) return true
         val amount = MoneyFormat.parse(needle, t.currency) ?: return false
         return amount == t.amount || MoneyFormat.format(t.amount, t.currency, showSymbol = false)
@@ -106,7 +108,7 @@ data class Totals(
     companion object {
         /** Rows in [investmentIds] (see [app.hisaab.core.model.investmentIds]) are saving, not spending, and are left out. */
         fun of(transactions: List<Transaction>, investmentIds: Set<Long> = emptySet()): Totals {
-            val (investments, verified) = transactions.filter { it.status == TxnStatus.VERIFIED }
+            val (investments, verified) = transactions.filter { it.status == TxnStatus.VERIFIED }.flatMap { it.parts() }
                 .partition { it.categoryId in investmentIds && (it.type == TxnType.EXPENSE || it.type == TxnType.REFUND) }
             fun total(type: TxnType) = verified.filter { it.type == type }.map { it.amount }.sum()
             fun invested(type: TxnType) = investments.filter { it.type == type }.map { it.amount }.sum()

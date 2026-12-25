@@ -22,6 +22,7 @@ import app.hisaab.core.model.validate
 import app.hisaab.data.database.DefaultSeed
 import app.hisaab.data.database.HisaabDatabase
 import app.hisaab.data.database.entity.MerchantRuleEntity
+import app.hisaab.data.database.toEntities
 import app.hisaab.data.database.toEntity
 import app.hisaab.data.database.toModel
 import app.hisaab.domain.merchant.MerchantNormalizer
@@ -38,6 +39,7 @@ import app.hisaab.domain.repository.TransactionRepository
 import app.hisaab.domain.repository.TxnGroupRepository
 import app.hisaab.domain.transactions.EntryHistory
 import app.hisaab.domain.transactions.PastEntry
+import app.hisaab.domain.transactions.PastLine
 import app.hisaab.domain.transactions.Payment
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -84,7 +86,7 @@ class RoomTransactionRepository @Inject constructor(
             updatedAt = now,
         )
         val id = try {
-            dao.insert(toInsert.toEntity())
+            dao.insert(toInsert.toEntity()).also { dao.insertLines(t.lines.toEntities(it)) }
         } catch (e: SQLiteConstraintException) {
             // A unique index caught a duplicate the lookups missed. Re-check to report which one.
             return@withTransaction findExact(t) ?: throw e
@@ -115,6 +117,11 @@ class RoomTransactionRepository @Inject constructor(
                 requiredKind != null && category.kind != requiredKind -> errors += TxnValidationError.CATEGORY_KIND_MISMATCH
             }
         }
+        t.lines.mapNotNull { it.categoryId }.distinct().forEach { id ->
+            val category = categoryDao.getById(id)
+            if (category == null) errors += TxnValidationError.CATEGORY_NOT_FOUND
+            else if (category.kind != CategoryKind.EXPENSE) errors += TxnValidationError.CATEGORY_KIND_MISMATCH
+        }
         if (t.groupId != null && db.txnGroupDao().getById(t.groupId) == null) {
             errors += TxnValidationError.GROUP_NOT_FOUND
         }
@@ -131,6 +138,8 @@ class RoomTransactionRepository @Inject constructor(
                     updatedAt = clock.instant(),
                 ).toEntity(),
             )
+            dao.deleteLines(transaction.id)
+            dao.insertLines(transaction.lines.toEntities(transaction.id))
         }
     }
 
@@ -138,7 +147,9 @@ class RoomTransactionRepository @Inject constructor(
         dao.delete(id)
     }
 
-    override suspend fun get(id: Long) = dao.getById(id)?.toModel()
+    override suspend fun get(id: Long) = db.withTransaction {
+        dao.getById(id)?.toModel()?.copy(lines = dao.linesOf(id).map { it.toModel() })
+    }
 
     override fun observe(id: Long) = dao.observeById(id).map { it?.toModel() }
 
@@ -161,6 +172,7 @@ class RoomTransactionRepository @Inject constructor(
         dao.pastEntries(HISTORY_LIMIT).map {
             PastEntry(it.type, it.merchant, it.categoryId, it.parentCategoryId, Payment(it.paymentMethod, it.accountId), it.paymentKnown)
         },
+        dao.pastLines(HISTORY_LIMIT).map { PastLine(it.merchant, it.kind, it.name, it.categoryId) },
     )
 
     override suspend fun confirm(id: Long) {
@@ -287,6 +299,7 @@ class RoomCategoryRepository @Inject constructor(
             if (dao.countChildren(id) > 0) throw InUseException("Move or delete its subcategories first")
             val now = clock.millis()
             db.transactionDao().reassignCategory(id, replacementId, now)
+            db.transactionDao().reassignLineCategory(id, replacementId)
             db.merchantRuleDao().reassignCategory(id, replacementId, now)
             db.recurringDao().reassignCategory(id, replacementId, now)
             dao.delete(id)

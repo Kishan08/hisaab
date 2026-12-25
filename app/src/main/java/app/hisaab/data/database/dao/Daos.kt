@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction as RoomTransaction
 import androidx.room.Update
+import app.hisaab.core.model.BillLineKind
 import app.hisaab.core.model.CategoryKind
 import app.hisaab.core.model.MatchType
 import app.hisaab.core.model.PaymentMethod
@@ -19,6 +21,8 @@ import app.hisaab.data.database.entity.ParserRuleEntity
 import app.hisaab.data.database.entity.ReminderStateEntity
 import app.hisaab.data.database.entity.SmsLogEntity
 import app.hisaab.data.database.entity.TransactionEntity
+import app.hisaab.data.database.entity.TransactionLineEntity
+import app.hisaab.data.database.entity.TransactionWithLines
 import app.hisaab.data.database.entity.TxnGroupEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -38,6 +42,14 @@ data class PastEntryRow(
     @androidx.room.ColumnInfo(name = "payment_method") val paymentMethod: PaymentMethod,
     @androidx.room.ColumnInfo(name = "account_id") val accountId: Long?,
     @androidx.room.ColumnInfo(name = "payment_known") val paymentKnown: Boolean,
+)
+
+/** One line of a past bill. A null category means it followed the bill's own. */
+data class PastLineRow(
+    val merchant: String?,
+    val kind: BillLineKind,
+    val name: String,
+    @androidx.room.ColumnInfo(name = "category_id") val categoryId: Long?,
 )
 
 @Dao
@@ -68,6 +80,28 @@ interface TransactionDao {
     @Query("UPDATE transactions SET category_id = :to, updated_at = :now WHERE id IN (:ids) AND category_id IS :from")
     suspend fun moveCategory(ids: List<Long>, from: Long?, to: Long?, now: Long): Int
 
+    // --- bill lines ---
+
+    /** Lines of the latest confirmed bills, newest first, for learning the category of an item. */
+    @Query(
+        """SELECT t.merchant, l.kind, l.name, l.category_id
+           FROM transaction_lines l JOIN transactions t ON t.id = l.transaction_id
+           WHERE t.status = 'VERIFIED' ORDER BY t.occurred_at DESC, t.id DESC, l.position LIMIT :limit""",
+    )
+    suspend fun pastLines(limit: Int): List<PastLineRow>
+
+    @Query("SELECT * FROM transaction_lines WHERE transaction_id = :id ORDER BY position")
+    suspend fun linesOf(id: Long): List<TransactionLineEntity>
+
+    @Insert
+    suspend fun insertLines(lines: List<TransactionLineEntity>)
+
+    @Query("DELETE FROM transaction_lines WHERE transaction_id = :id")
+    suspend fun deleteLines(id: Long)
+
+    @Query("UPDATE transaction_lines SET transaction_id = :toId WHERE transaction_id = :fromId")
+    suspend fun moveLines(fromId: Long, toId: Long)
+
     @Insert
     suspend fun insert(entity: TransactionEntity): Long
 
@@ -80,17 +114,21 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id")
     suspend fun getById(id: Long): TransactionEntity?
 
+    @RoomTransaction
     @Query("SELECT * FROM transactions WHERE id = :id")
-    fun observeById(id: Long): Flow<TransactionEntity?>
+    fun observeById(id: Long): Flow<TransactionWithLines?>
 
+    @RoomTransaction
     @Query("SELECT * FROM transactions ORDER BY occurred_at DESC, id DESC LIMIT :limit")
-    fun observeRecent(limit: Int): Flow<List<TransactionEntity>>
+    fun observeRecent(limit: Int): Flow<List<TransactionWithLines>>
 
+    @RoomTransaction
     @Query("SELECT * FROM transactions WHERE occurred_at >= :fromMillis AND occurred_at < :toMillis ORDER BY occurred_at DESC, id DESC")
-    fun observeBetween(fromMillis: Long, toMillis: Long): Flow<List<TransactionEntity>>
+    fun observeBetween(fromMillis: Long, toMillis: Long): Flow<List<TransactionWithLines>>
 
+    @RoomTransaction
     @Query("SELECT * FROM transactions WHERE status = :status ORDER BY occurred_at DESC, id DESC")
-    fun observeByStatus(status: TxnStatus): Flow<List<TransactionEntity>>
+    fun observeByStatus(status: TxnStatus): Flow<List<TransactionWithLines>>
 
     @Query("SELECT COUNT(*) FROM transactions WHERE status = :status")
     fun observeCountByStatus(status: TxnStatus): Flow<Int>
@@ -115,6 +153,14 @@ interface TransactionDao {
 
     @Query("SELECT * FROM transactions WHERE sms_fingerprint = :fingerprint LIMIT 1")
     suspend fun findByFingerprint(fingerprint: String): TransactionEntity?
+
+    /** The bank SMS already held for the user because it disagrees with [existingId]. */
+    @Query(
+        """SELECT * FROM transactions
+           WHERE duplicate_of_id = :existingId AND status = 'UNVERIFIED' AND source = 'SMS' AND type = :type
+             AND amount_minor = :amountMinor AND currency = :currency LIMIT 1""",
+    )
+    suspend fun findHeldFor(existingId: Long, type: TxnType, amountMinor: Long, currency: String): TransactionEntity?
 
     /** Same amount, account and type from SMS within a time window: a likely double alert (UPI + bank SMS). */
     @Query(
@@ -156,20 +202,29 @@ interface TransactionDao {
     )
     suspend fun findReversedDebit(upiRef: String?, accountId: Long?, amountMinor: Long, fromMillis: Long, toMillis: Long): TransactionEntity?
 
+    @RoomTransaction
     @Query("SELECT * FROM transactions ORDER BY occurred_at DESC, id DESC")
-    fun observeAll(): Flow<List<TransactionEntity>>
+    fun observeAll(): Flow<List<TransactionWithLines>>
 
     /** [month] is "yyyy-MM": the month the amount is reported in, which can differ from when it happened. */
+    @RoomTransaction
     @Query("SELECT * FROM transactions WHERE attributed_month = :month ORDER BY occurred_at DESC, id DESC")
-    fun observeByAttributedMonth(month: String): Flow<List<TransactionEntity>>
+    fun observeByAttributedMonth(month: String): Flow<List<TransactionWithLines>>
 
     // --- category maintenance ---
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE category_id = :categoryId")
+    /** Transactions filed under a category, wholly or for some of their items. */
+    @Query(
+        """SELECT COUNT(*) FROM transactions t WHERE t.category_id = :categoryId
+           OR EXISTS (SELECT 1 FROM transaction_lines l WHERE l.transaction_id = t.id AND l.category_id = :categoryId)""",
+    )
     suspend fun countForCategory(categoryId: Long): Int
 
     @Query("UPDATE transactions SET category_id = :toId, updated_at = :now WHERE category_id = :fromId")
     suspend fun reassignCategory(fromId: Long, toId: Long, now: Long): Int
+
+    @Query("UPDATE transaction_lines SET category_id = :toId WHERE category_id = :fromId")
+    suspend fun reassignLineCategory(fromId: Long, toId: Long)
 
     @Query("SELECT COUNT(*) FROM transactions WHERE account_id = :accountId OR to_account_id = :accountId")
     suspend fun countForAccount(accountId: Long): Int
@@ -404,6 +459,7 @@ interface BackupDao {
     @Query("SELECT * FROM accounts ORDER BY id") suspend fun accounts(): List<AccountEntity>
     @Query("SELECT * FROM categories ORDER BY id") suspend fun categories(): List<CategoryEntity>
     @Query("SELECT * FROM transactions ORDER BY id") suspend fun transactions(): List<TransactionEntity>
+    @Query("SELECT * FROM transaction_lines ORDER BY transaction_id, position") suspend fun lines(): List<TransactionLineEntity>
     @Query("SELECT * FROM merchant_rules ORDER BY id") suspend fun merchantRules(): List<MerchantRuleEntity>
     @Query("SELECT * FROM parser_rules ORDER BY id") suspend fun parserRules(): List<ParserRuleEntity>
     @Query("SELECT * FROM monthly_reports ORDER BY year_month, revision") suspend fun reports(): List<MonthlyReportEntity>

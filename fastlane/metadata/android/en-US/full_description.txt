@@ -8,6 +8,12 @@
 <li>No SMS permission? Paste a message, import an SMS backup file, or add transactions by hand.</li>
 </ul>
 
+<p><b>Scan a receipt</b></p>
+<ul>
+<li>Take a photo, choose an image, or share a payment screenshot to Hisaab. The amount, date, name, payment method and items are filled in for you to check before saving. Each item can have its own category.</li>
+<li>Reading happens on your phone. The image isn't kept.</li>
+</ul>
+
 <p><b>See where the money goes</b></p>
 <ul>
 <li>A home dashboard: spent, income and saved this month, compared with the same point last month.</li>

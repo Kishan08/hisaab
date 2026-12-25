@@ -1,6 +1,8 @@
 package app.hisaab.data.backup
 
 import app.hisaab.core.model.AccountType
+import app.hisaab.core.model.BillLine
+import app.hisaab.core.model.BillLineKind
 import app.hisaab.core.model.CategoryKind
 import app.hisaab.core.model.MatchType
 import app.hisaab.core.model.PaymentMethod
@@ -54,9 +56,9 @@ data class Backup(
         const val FORMAT = "hisaab-backup"
         /**
          * 2 adds groups (transactions' groupId). 3 adds recurring rules, transactions' recurring link and the
-         * categories' investment flag. Older files still restore.
+         * categories' investment flag. 4 adds the items of a bill. Older files still restore.
          */
-        const val VERSION = 3
+        const val VERSION = 4
     }
 }
 
@@ -135,6 +137,18 @@ data class BackupTransaction(
     /** Version 3: the recurring rule (an id in this file) that logged it, and the month ("yyyy-MM"). */
     val recurringRuleId: Long? = null,
     val recurringMonth: String? = null,
+    /** Version 4: the items, tax and charges of a bill, in order. */
+    val lines: List<BackupBillLine> = emptyList(),
+)
+
+/** Version 4. Without a [categoryId] the line belongs to the transaction's category. A discount is negative. */
+@Serializable
+data class BackupBillLine(
+    val name: String,
+    val kind: BillLineKind,
+    val amountMinor: Long,
+    val quantityMilli: Long? = null,
+    val categoryId: Long? = null,
 )
 
 /** Version 3. [amounts] maps "yyyy-MM" to the amount from that month on. */
@@ -367,6 +381,11 @@ object BackupValidator {
             t.accountId?.let { id -> if (id !in accSet) fail("A transaction points to a missing account") }
             t.toAccountId?.let { id -> if (id !in accSet) fail("A transfer points to a missing account") }
             t.groupId?.let { id -> if (id !in groupIds) fail("A transaction points to a missing group") }
+            t.lines.forEach { l ->
+                if (l.name.isBlank()) fail("An item has no name")
+                if (l.amountMinor !in -BillLine.MAX_MINOR..BillLine.MAX_MINOR) fail("An item has an impossible amount")
+                if (l.categoryId != null && cats[l.categoryId]?.kind != CategoryKind.EXPENSE) fail("An item points to a missing category")
+            }
             if (t.confidence != null && t.confidence !in 0..100) fail("A transaction has an invalid confidence")
         }
         val ruleIds = HashSet<Long>()

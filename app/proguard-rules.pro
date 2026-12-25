@@ -6,3 +6,6 @@
     public static int w(...);
     public static int e(...);
 }
+
+# ONNX Runtime (receipt scanning): its native code looks up these classes by name.
+-keep class ai.onnxruntime.** { *; }

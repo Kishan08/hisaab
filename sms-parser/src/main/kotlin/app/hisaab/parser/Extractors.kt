@@ -8,7 +8,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 
 /** Field extractors used by the generic template and to fill gaps left by bank templates. Bodies are whitespace-normalised. */
-internal object Extract {
+object Extract {
 
     /** "1,23,456.50" → 12345650 paise. Null for malformed numbers or more than 2 decimals that aren't zeros. */
     fun amountToMinor(text: String): Long? {
@@ -27,10 +27,10 @@ internal object Extract {
     private val MONEY = Regex("""(?i)(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]+)?)""")
     private val BALANCE_CONTEXT = Regex("""(?i)(bal|balance|limit|lmt|avl|available|outstanding|due)[^0-9]{0,18}$""")
 
-    data class Amounts(val amountMinor: Long?, val balanceMinor: Long?)
+    internal data class Amounts(val amountMinor: Long?, val balanceMinor: Long?)
 
     /** First money amount that isn't a balance/limit is the transaction amount. */
-    fun amounts(body: String): Amounts {
+    internal fun amounts(body: String): Amounts {
         var amount: Long? = null
         var balance: Long? = null
         for (m in MONEY.findAll(body)) {
@@ -52,7 +52,7 @@ internal object Extract {
         Regex("""(?i)\b(?:a/c|acct|account)\s*(?:no\.?)?\s*(\d{4})\b"""),
     )
 
-    fun accountMask(body: String): String? =
+    internal fun accountMask(body: String): String? =
         MASKS.firstNotNullOfOrNull { it.find(body)?.groupValues?.get(1) }?.takeLast(4)
 
     private val UPI_REF_PATTERNS = listOf(
@@ -64,7 +64,7 @@ internal object Extract {
 
     fun upiRef(body: String): String? = UPI_REF_PATTERNS.firstNotNullOfOrNull { it.find(body)?.groupValues?.get(1) }
 
-    fun bankRef(body: String, upiRef: String?): String? =
+    internal fun bankRef(body: String, upiRef: String?): String? =
         BANK_REF.findAll(body).map { it.groupValues[1] }
             .firstOrNull { it != upiRef && it.any(Char::isDigit) && !it.equals("UPI", true) }
 
@@ -92,7 +92,7 @@ internal object Extract {
         """(?i)^(?:block|to block|sms|call|dial|report|dispute|click|visit|http|www|if not|not you|in case|customer care|helpline|for queries)\b|https?:|www\.""",
     )
 
-    fun merchant(body: String): String? {
+    internal fun merchant(body: String): String? {
         for (p in MERCHANT_PATTERNS) {
             for (m in p.findAll(body)) {
                 val candidate = cleanMerchant(m.groupValues[1]) ?: continue
@@ -192,7 +192,7 @@ internal object Extract {
      * When it happened. The received time is used unless the SMS clearly names another recent day
      * (alerts can arrive late, and inbox scans/backups replay old messages).
      */
-    fun occurredAt(parts: DateTimeParts, receivedAtMillis: Long, zone: ZoneId): Long {
+    internal fun occurredAt(parts: DateTimeParts, receivedAtMillis: Long, zone: ZoneId): Long {
         val received = java.time.Instant.ofEpochMilli(receivedAtMillis).atZone(zone)
         val date = parts.date ?: return receivedAtMillis
         if (date.isAfter(received.toLocalDate()) || date.isBefore(received.toLocalDate().minusDays(35))) return receivedAtMillis

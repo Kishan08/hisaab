@@ -1,10 +1,13 @@
 package app.hisaab.data.database.entity
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.Relation
+import app.hisaab.core.model.BillLineKind
 import app.hisaab.core.model.AccountType
 import app.hisaab.core.model.CategoryKind
 import app.hisaab.core.model.MatchType
@@ -129,6 +132,34 @@ data class TransactionEntity(
     @ColumnInfo(name = "recurring_month") val recurringMonth: String? = null,
     /** Added in v5: the row this one looks like a copy of, while the user decides. */
     @ColumnInfo(name = "duplicate_of_id") val duplicateOfId: Long? = null,
+)
+
+/**
+ * One line of a transaction's bill: an item, its tax or a charge. A null [categoryId] means the transaction's own
+ * category. Added in v6.
+ */
+@Entity(
+    tableName = "transaction_lines",
+    foreignKeys = [
+        ForeignKey(TransactionEntity::class, ["id"], ["transaction_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(CategoryEntity::class, ["id"], ["category_id"], onDelete = ForeignKey.RESTRICT),
+    ],
+    indices = [Index("transaction_id"), Index("category_id")],
+)
+data class TransactionLineEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "transaction_id") val transactionId: Long,
+    val position: Int,
+    val kind: BillLineKind,
+    val name: String,
+    @ColumnInfo(name = "quantity_milli") val quantityMilli: Long?,
+    @ColumnInfo(name = "amount_minor") val amountMinor: Long,
+    @ColumnInfo(name = "category_id") val categoryId: Long?,
+)
+
+data class TransactionWithLines(
+    @Embedded val transaction: TransactionEntity,
+    @Relation(parentColumn = "id", entityColumn = "transaction_id") val lines: List<TransactionLineEntity>,
 )
 
 /** A user-made bucket of transactions, e.g. one DMart trip or one card bill. Added in v4. */

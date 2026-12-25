@@ -1,6 +1,8 @@
 package app.hisaab
 
 import android.content.Intent
+import android.net.Uri
+import androidx.core.content.IntentCompat
 import android.os.Bundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.take
 import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
+import app.hisaab.receipt.SharedReceipt
 import app.hisaab.security.AppLockController
 import app.hisaab.security.Biometrics
 import app.hisaab.security.LockScreen
@@ -45,6 +48,7 @@ import javax.inject.Inject
 class MainActivity : FragmentActivity() {
 
     @Inject lateinit var lock: AppLockController
+    @Inject lateinit var sharedReceipt: SharedReceipt
     @Inject lateinit var appMessages: app.hisaab.core.ui.AppMessages
     private val viewModel: MainViewModel by viewModels()
 
@@ -64,12 +68,21 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        newIntents.tryEmit(intent)
+        if (!receiveReceipt(intent)) newIntents.tryEmit(intent)
+    }
+
+    private fun receiveReceipt(intent: Intent): Boolean {
+        if (intent.action != Intent.ACTION_SEND) return false
+        sharedReceipt.offer(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        return true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Not again after a rotation or when reopened from Recents.
+        val reopened = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !reopened) receiveReceipt(intent)
         setContent {
             val prefs by viewModel.appearance.collectAsStateWithLifecycle()
             val dark = isAppInDarkTheme(prefs.themeMode)
@@ -98,7 +111,13 @@ class MainActivity : FragmentActivity() {
                 if (route == null) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                 } else {
-                    HisaabAppShell(startDestination = route, intents = newIntents, appMessages = appMessages)
+                    val receipt by sharedReceipt.waiting.collectAsStateWithLifecycle()
+                    HisaabAppShell(
+                        startDestination = route,
+                        intents = newIntents,
+                        appMessages = appMessages,
+                        receiptWaiting = receipt != null && !locked,
+                    )
                 }
                 if (locked) LockScreen(onUnlock = { promptUnlock() })
             }

@@ -4,6 +4,7 @@ import android.app.Application
 import app.hisaab.data.repository.ReminderRepository
 import app.hisaab.di.ApplicationScope
 import app.hisaab.notifications.Notifier
+import app.hisaab.receipt.ReceiptPhotos
 import app.hisaab.schedule.MonthlyTasks
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
@@ -22,6 +23,7 @@ import kotlin.time.Duration.Companion.hours
 @HiltAndroidApp
 class HisaabApp : Application() {
     @Inject lateinit var notifier: Notifier
+    @Inject lateinit var receiptPhotos: ReceiptPhotos
 
     // Lazy: both open the database, and its key loading (and a one-time encryption of an old plain database)
     // must not run on the main thread during startup. The first get() happens on the background scope.
@@ -33,6 +35,7 @@ class HisaabApp : Application() {
     override fun onCreate() {
         super.onCreate()
         notifier.createChannels()
+        scope.launch { receiptPhotos.deleteLeftovers() }
         scope.launch {
             // Catch up on anything a missed alarm would have done (phone off, app force-stopped), quietly.
             runCatching { tasks.get().run(notify = false) }

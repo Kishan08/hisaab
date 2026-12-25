@@ -1,7 +1,10 @@
 package app.hisaab.feature.transactions.editor
 
 import app.hisaab.core.model.AccountType
+import app.hisaab.core.model.BillLine
+import app.hisaab.core.model.Money
 import app.hisaab.core.model.MoneyFormat
+import app.hisaab.core.model.sum
 import app.hisaab.core.model.PaymentMethod
 import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnSource
@@ -34,7 +37,18 @@ data class TransactionForm(
     val currency: String = MoneyFormat.DEFAULT_CURRENCY,
     /** Optional group; any type can be in one (a card-bill transfer can sit with the spends it pays for). */
     val groupId: Long? = null,
+    /** The bill's items, tax and charges. Expenses only. */
+    val lines: List<BillLine> = emptyList(),
 ) {
+    /** What the lines don't explain; it counts under the expense's own category. Null without lines or an amount. */
+    val unexplained: Money? get() =
+        if (lines.isEmpty()) null
+        else try {
+            MoneyFormat.parse(amountText, currency)?.let { it - lines.map { l -> l.amount }.sum() }
+        } catch (_: ArithmeticException) {
+            null // An absurdly large amount is still being typed.
+        }
+
     val usesCategory: Boolean get() = type != TxnType.TRANSFER && type != TxnType.EXCLUDED
 
     fun attributedMonth(): YearMonth {
@@ -98,6 +112,7 @@ data class TransactionForm(
             zoneId = txnZone,
             attributedMonth = attributedMonth(),
             groupId = groupId,
+            lines = if (type == TxnType.EXPENSE) lines else emptyList(),
         )
     }
 
@@ -118,6 +133,7 @@ data class TransactionForm(
                 countInNextMonth = t.type == TxnType.INCOME && t.attributedMonth == YearMonth.from(local).plusMonths(1),
                 currency = t.currency,
                 groupId = t.groupId,
+                lines = t.lines,
             )
         }
 

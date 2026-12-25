@@ -26,6 +26,8 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Close
+import java.time.LocalDate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -86,6 +88,7 @@ import app.hisaab.core.ui.TimePickDialog
 import app.hisaab.core.ui.clearButton
 import app.hisaab.core.ui.label
 import app.hisaab.core.ui.tonePair
+import app.hisaab.domain.transactions.Recorded
 import app.hisaab.feature.groups.GroupPicker
 import app.hisaab.feature.groups.NewGroupDialog
 
@@ -136,6 +139,15 @@ fun TransactionEditorScreen(onDone: () -> Unit, viewModel: TransactionEditorView
         )
     }
 
+    e.askAbout?.let { recorded ->
+        AlreadyRecordedDialog(
+            recorded = recorded,
+            today = ui.today,
+            onAddItems = viewModel::addItemsToDuplicate.takeIf { form?.type == TxnType.EXPENSE && form.lines.isNotEmpty() && recorded.takesItems() },
+            onSaveAsNew = viewModel::saveAsNew,
+            onDismiss = viewModel::dismissAsk,
+        )
+    }
     if (confirmDelete) {
         ConfirmDialog(
             title = "Delete this transaction?",
@@ -146,6 +158,30 @@ fun TransactionEditorScreen(onDone: () -> Unit, viewModel: TransactionEditorView
             onDismiss = { confirmDelete = false },
         )
     }
+}
+
+private fun Recorded?.takesItems() = this?.single?.lines?.isEmpty() == true
+
+@Composable
+private fun AlreadyRecordedDialog(
+    recorded: Recorded,
+    today: LocalDate,
+    onAddItems: (() -> Unit)?,
+    onSaveAsNew: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Already added?") },
+        text = { Text("You may already have this: ${recorded.described(today)}. Saving counts it twice.") },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                if (onAddItems != null) TextButton(onClick = onAddItems) { Text("Add items to it") }
+                TextButton(onClick = onSaveAsNew) { Text("Save as new") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -192,6 +228,17 @@ private fun EditorContent(
             }
         }
 
+        val receipt = e.receipt
+        if (receipt != null) {
+            ReceiptCard(
+                receipt,
+                ui.today,
+                viewModel::pickReceiptAmount,
+                viewModel::closeReceipt,
+                onAddItems = viewModel::addItemsToDuplicate.takeIf { form.type == TxnType.EXPENSE && form.lines.isNotEmpty() && receipt.duplicate.takesItems() },
+            )
+        }
+
         OutlinedTextField(
             value = form.amountText,
             onValueChange = viewModel::setAmount,
@@ -218,6 +265,10 @@ private fun EditorContent(
                 error = errors[FormField.CATEGORY],
                 onSelect = viewModel::setCategory,
             )
+        }
+
+        if (form.type == TxnType.EXPENSE) {
+            BillItems(form, ui.categories, viewModel::setLine, viewModel::removeLine, viewModel::setLineCategory)
         }
 
         if (form.type == TxnType.TRANSFER) {

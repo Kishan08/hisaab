@@ -179,7 +179,7 @@ class RecurringRepository @Inject constructor(private val db: HisaabDatabase, pr
     }
 
     /**
-     * Keeps one row for the payment: the auto-logged one, which takes the bank SMS details (account, references,
+     * Keeps one row for the payment: the one logged first (by a rule or the user), which takes the bank SMS details (account, references,
      * the actual date). [duplicateId] is the row held as a possible duplicate, whichever of the two it is.
      */
     suspend fun mergeDuplicate(duplicateId: Long): Long? = db.withTransaction {
@@ -193,17 +193,21 @@ class RecurringRepository @Inject constructor(private val db: HisaabDatabase, pr
         // The counted month follows the bank's date, keeping the rule's shift (salary counted in the next month).
         val shift = ChronoUnit.MONTHS.between(localMonth(logged), YearMonth.parse(logged.attributedMonth))
         // The SMS row goes first: its references are unique and move to the kept row.
+        // Its items go with it, unless the kept row has its own.
+        if (transactions.linesOf(logged.id).isEmpty()) transactions.moveLines(sms.id, logged.id)
         transactions.delete(sms.id)
         transactions.update(
             logged.copy(
                 amountMinor = sms.amountMinor, // what the bank actually moved
+                currency = sms.currency,
+                merchant = logged.merchant ?: sms.merchant,
                 accountId = sms.accountId ?: logged.accountId,
                 paymentMethod = sms.paymentMethod,
                 detail = sms.detail,
                 occurredAt = sms.occurredAt,
                 zoneId = sms.zoneId,
                 attributedMonth = localMonth(sms).plusMonths(shift).toString(),
-                upiRef = sms.upiRef,
+                upiRef = sms.upiRef ?: logged.upiRef,
                 bankRef = sms.bankRef,
                 smsFingerprint = sms.smsFingerprint,
                 smsSender = sms.smsSender,

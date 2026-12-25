@@ -34,6 +34,7 @@ import app.hisaab.core.designsystem.component.IconBadge
 import app.hisaab.core.designsystem.theme.AmountLarge
 import app.hisaab.core.model.Category
 import app.hisaab.core.model.Transaction
+import app.hisaab.core.model.within
 import app.hisaab.core.ui.AppIcons
 import app.hisaab.core.ui.Dates
 import app.hisaab.core.ui.HisaabTopBar
@@ -91,7 +92,7 @@ class CategoryDetailViewModel @Inject constructor(
             currentMonth = l.currentMonth,
             firstMonth = l.firstMonth,
             stats = l.categoryStats(id, m),
-            transactions = snap.all.filter { it.categoryId in ids && it.attributedMonth == m },
+            transactions = snap.all.filter { it.attributedMonth == m }.mapNotNull { it.within(ids) },
             lookups = snap.lookups,
             today = l.today,
         )

@@ -232,6 +232,8 @@ class BackupTest : DbTest() {
         rejects(b.copy(transactions = b.transactions + t.copy(id = 999, amountMinor = 0)), "zero or less")
         rejects(b.copy(transactions = b.transactions + t.copy(id = 999, attributedMonth = "2026-13")), "invalid month")
         rejects(b.copy(transactions = b.transactions + t), "share an id")
+        val huge = BackupBillLine(name = "Rice", kind = app.hisaab.core.model.BillLineKind.ITEM, amountMinor = Long.MAX_VALUE)
+        rejects(b.copy(transactions = b.transactions + t.copy(id = 999, lines = listOf(huge))), "impossible amount")
         rejects(b.copy(accounts = b.accounts.map { it.copy(maskLast4 = "12AB") }), "number ending")
         rejects(b.copy(preferences = b.preferences.copy(reminderDay = 31)), "reminder")
         // Nothing was written by a rejected restore.
@@ -267,7 +269,7 @@ class BackupTest : DbTest() {
         assertEquals(Backup.VERSION, backup.version)
         assertEquals(listOf("DMart"), backup.groups.map { it.name })
         assertEquals(1, backup.transactions.count { it.groupId == backup.groups.single().id })
-        assertTrue(TransactionCsv.write(backup).lines().any { it.trimEnd().endsWith(",DMart") })
+        assertTrue(TransactionCsv.write(backup).lines().any { it.trimEnd().endsWith(",DMart,") })
 
         // A missing group reference is rejected before anything is written.
         val bad = backup.copy(transactions = backup.transactions.map { it.copy(groupId = 4242) })

@@ -23,6 +23,7 @@ import app.hisaab.data.repository.ParserRuleRepository
 import app.hisaab.data.repository.RecurringRepository
 import app.hisaab.domain.repository.AccountRepository
 import app.hisaab.domain.repository.CategoryRepository
+import app.hisaab.domain.repository.DuplicateReason
 import app.hisaab.domain.repository.InsertResult
 import app.hisaab.domain.repository.MerchantRuleRepository
 import app.hisaab.domain.repository.TransactionRepository
@@ -239,7 +240,21 @@ class SmsProcessor @Inject constructor(
     private suspend fun insert(t: Transaction): ProcessResult = when (val r = transactions.add(t)) {
         is InsertResult.Inserted -> ProcessResult.Saved(r.id, t.status)
         is InsertResult.PossibleDuplicate -> ProcessResult.Saved(r.id, TxnStatus.UNVERIFIED)
-        is InsertResult.Duplicate -> ProcessResult.Duplicate(r.existingId)
+        is InsertResult.Duplicate -> holdIfAmountDiffers(t, r) ?: ProcessResult.Duplicate(r.existingId)
+    }
+
+    /**
+     * The user recorded this payment by hand or from a receipt, with its UPI reference but another amount. One of the
+     * two is wrong, so the SMS is held for the user to merge or keep. The reference stays with the first row: it's unique.
+     */
+    private suspend fun holdIfAmountDiffers(t: Transaction, found: InsertResult.Duplicate): ProcessResult? {
+        if (found.reason != DuplicateReason.UPI_REF) return null
+        val existing = transactions.get(found.existingId) ?: return null
+        val byHand = existing.source == TxnSource.MANUAL && existing.smsFingerprint == null && existing.status != TxnStatus.IGNORED
+        if (!byHand || (existing.amount == t.amount && existing.currency == t.currency)) return null
+        // Both the bank and the UPI app may report one payment; the user is asked once.
+        txnDao.findHeldFor(existing.id, t.type, t.amount.minor, t.currency)?.let { return ProcessResult.Duplicate(it.id) }
+        return insert(t.copy(upiRef = null, status = TxnStatus.UNVERIFIED, duplicateOfId = existing.id))
     }
 
     /** Takes the reversed debit out of totals and records the reversal itself (which never counts). */

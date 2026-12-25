@@ -27,8 +27,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Bump both for every release (see CLAUDE.md).
-        versionCode = 5
-        versionName = "0.3.1"
+        versionCode = 7
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -79,6 +79,11 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        // The text recognition runtime is large: compressing native libraries roughly halves the download.
+        jniLibs.useLegacyPackaging = true
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -88,6 +93,8 @@ android {
     sourceSets {
         getByName("debug").assets.srcDir("$projectDir/schemas")
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        // The rendered sample receipts the unit tests use.
+        getByName("androidTest").assets.srcDir("$projectDir/src/test/resources")
     }
 
     // F-Droid: don't embed the Google Play dependency-info signing block.
@@ -95,6 +102,11 @@ android {
         includeInApk = false
         includeInBundle = false
     }
+}
+
+// BillSamplesTest reads a local folder, so tests must run again when it changes.
+tasks.withType<Test>().configureEach {
+    inputs.files(rootProject.fileTree("bill-samples")).withPropertyName("billSamples").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 // Exported Room schemas are checked in so every future migration can be tested.
@@ -129,6 +141,7 @@ dependencies {
     implementation(libs.androidx.sqlite)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.onnxruntime.android)
     "baselineProfile"(project(":baselineprofile"))
 
     implementation(libs.hilt.android)
@@ -140,6 +153,8 @@ dependencies {
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)
+    // The same runtime for the PC, so tests can run the real models.
+    testImplementation(libs.onnxruntime.jvm)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)

@@ -2,6 +2,7 @@ package app.hisaab.feature.transactions.editor
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.hisaab.core.model.Account
 import app.hisaab.core.model.AccountType
@@ -17,7 +18,11 @@ import app.hisaab.data.repository.RoomAccountRepository
 import app.hisaab.data.repository.RoomCategoryRepository
 import app.hisaab.data.repository.RoomMerchantRuleRepository
 import app.hisaab.data.repository.RoomTransactionRepository
+import app.hisaab.domain.receipt.ReceiptDraft
 import app.hisaab.domain.repository.InsertResult
+import app.hisaab.receipt.ReceiptPhotos
+import app.hisaab.receipt.ScannedReceipt
+import app.hisaab.receipt.SharedReceipt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,9 +30,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
@@ -45,8 +51,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class TransactionEditorViewModelTest : DbTest() {
 
-    private val main = UnconfinedTestDispatcher()
+    /** Runs the editor only on the test's thread, inside [waitFor], as a phone runs it only on the main thread. */
+    private val main = StandardTestDispatcher()
     private val collectors = CoroutineScope(Job() + Dispatchers.Default)
+    private val opened = mutableListOf<TransactionEditorViewModel>()
     private lateinit var txns: RoomTransactionRepository
     private lateinit var rules: RoomMerchantRuleRepository
     private lateinit var accounts: RoomAccountRepository
@@ -59,15 +67,25 @@ class TransactionEditorViewModelTest : DbTest() {
     }
 
     @After fun tearDown() {
+        // Before the database closes, or their queries fail and disturb the next test.
+        opened.forEach { it.viewModelScope.cancel() }
         collectors.cancel()
         Dispatchers.resetMain()
     }
 
-    private fun vm(type: String = "EXPENSE", id: Long = 0, groupId: Long = 0): TransactionEditorViewModel {
+    private val context: android.content.Context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext()
+    private val image = android.net.Uri.parse("content://gallery/1")
+    private var draft: ReceiptDraft? = null
+
+    private fun vm(type: String = "EXPENSE", id: Long = 0, groupId: Long = 0, shared: Boolean = false): TransactionEditorViewModel {
+        val photos = ReceiptPhotos(context)
         val vm = TransactionEditorViewModel(
-            SavedStateHandle(mapOf("type" to type, "id" to id, "groupId" to groupId)),
+            SavedStateHandle(mapOf("type" to type, "id" to id, "groupId" to groupId, "shared" to shared)),
             txns, RoomCategoryRepository(db, clock), accounts, rules, app.hisaab.data.repository.RoomTxnGroupRepository(db, clock), clock,
+            { uri -> draft?.takeIf { uri == image }?.let { ScannedReceipt(it, null) } },
+            SharedReceipt(photos).apply { if (shared) offer(image) },
         )
+        opened += vm
         collectors.launch { vm.state.collect {} }
         waitFor {
             val e = vm.editor.value
@@ -105,6 +123,279 @@ class TransactionEditorViewModelTest : DbTest() {
         assertEquals(DefaultSeed.FOOD, saved.categoryId)
         assertEquals(TxnSource.MANUAL, saved.source)
         assertEquals(TxnStatus.VERIFIED, saved.status)
+    }
+
+    private val paid = ReceiptDraft(
+        amount = Money(50_000),
+        amountOptions = listOf(Money(250_000)),
+        date = java.time.LocalDate.of(2026, 11, 5),
+        time = java.time.LocalTime.of(19, 42),
+        merchant = "Swiggy",
+        paymentMethod = PaymentMethod.CREDIT_CARD,
+        upiRef = "635812904417",
+    )
+
+    private fun TransactionEditorViewModel.scan(d: ReceiptDraft?) = apply {
+        draft = d
+        scanReceipt(image)
+        waitFor { editor.value.receipt?.scanning != true }
+        settle()
+    }
+
+    /** Waits until only the state flow is running, so the duplicate check has finished. */
+    private fun TransactionEditorViewModel.settle() =
+        waitFor { viewModelScope.coroutineContext.job.children.count { it.isActive } <= 1 }
+
+    @Test fun `a receipt fills the form but saves nothing until the user does`() {
+        val vm = vm().scan(paid)
+        assertEquals("500", vm.form().amountText.removeSuffix(".00"))
+        assertEquals(java.time.LocalDate.of(2026, 11, 5), vm.form().date)
+        assertEquals(java.time.LocalTime.of(19, 42), vm.form().time)
+        assertEquals("Swiggy", vm.form().merchant)
+        assertEquals(PaymentMethod.CREDIT_CARD, vm.form().paymentMethod)
+        waitFor { vm.form().categoryId != null } // built-in rule for Swiggy
+        assertTrue(runBlocking { txns.observeAll().first() }.isEmpty())
+
+        vm.pickReceiptAmount(Money(250_000))
+        vm.save()
+        waitFor { vm.editor.value.done }
+        val saved = runBlocking { txns.observeAll().first() }.single()
+        assertEquals(Money(250_000), saved.amount)
+        assertEquals("635812904417", saved.upiRef)
+        assertEquals(TxnSource.MANUAL, saved.source)
+    }
+
+    @Test fun `a receipt never replaces what the user typed, but a second scan replaces the first`() {
+        val vm = vm()
+        vm.setMerchant("My shop")
+        vm.setPaymentMethod(PaymentMethod.CASH)
+        vm.scan(paid)
+        assertEquals("My shop", vm.form().merchant)
+        assertEquals(PaymentMethod.CASH, vm.form().paymentMethod)
+        vm.scan(paid.copy(amount = Money(8_050)))
+        assertEquals("80.50", vm.form().amountText)
+        vm.setAmount("99")
+        vm.setDate(java.time.LocalDate.of(2026, 11, 1))
+        vm.scan(paid)
+        assertEquals("99", vm.form().amountText)
+        assertEquals(java.time.LocalDate.of(2026, 11, 1), vm.form().date)
+    }
+
+    @Test fun `a second scan replaces the payment method of the first, but not one the user picked`() {
+        val vm = vm().scan(paid)
+        vm.scan(paid.copy(paymentMethod = PaymentMethod.CASH))
+        assertEquals(PaymentMethod.CASH, vm.form().paymentMethod)
+        vm.scan(paid.copy(merchant = "Corner shop", paymentMethod = null))
+        assertEquals("the usual default", PaymentMethod.UPI, vm.form().paymentMethod)
+        vm.setPaymentMethod(PaymentMethod.DEBIT_CARD)
+        vm.scan(paid)
+        assertEquals(PaymentMethod.DEBIT_CARD, vm.form().paymentMethod)
+    }
+
+    @Test fun `closing the receipt keeps its reference while the form holds its amount`() {
+        fun refAfter(change: TransactionEditorViewModel.() -> Unit): String? {
+            val vm = vm().scan(paid)
+            vm.closeReceipt()
+            vm.change()
+            vm.setCategory(DefaultSeed.FOOD)
+            vm.save()
+            waitFor { vm.editor.value.done }
+            return runBlocking { txns.observeAll().first() }.maxBy { it.id }.upiRef
+        }
+        assertNull(refAfter { setAmount("99") })
+        assertEquals("635812904417", refAfter { })
+    }
+
+    @Test fun `the duplicate warning follows the type`() {
+        vm().scan(paid).run {
+            setCategory(DefaultSeed.FOOD)
+            save()
+            waitFor { editor.value.done }
+        }
+        val vm = vm().scan(paid)
+        waitFor { vm.editor.value.receipt?.duplicate != null }
+        vm.setType(TxnType.INCOME)
+        waitFor { vm.editor.value.receipt!!.duplicate == null }
+    }
+
+    private val bill = paid.copy(
+        lines = listOf(
+            app.hisaab.core.model.BillLine("Rice", Money(30_000)),
+            app.hisaab.core.model.BillLine("Mop", Money(15_000)),
+            app.hisaab.core.model.BillLine("Tax", Money(5_000), app.hisaab.core.model.BillLineKind.TAX),
+        ),
+    )
+
+    @Test fun `items are filed as last time, and tax starts in Taxes`() {
+        vm().scan(bill).run {
+            assertEquals(listOf(null, null, DefaultSeed.TAXES), form().lines.map { it.categoryId })
+            setCategory(DefaultSeed.FOOD)
+            setLineCategory(setOf(1), DefaultSeed.SHOPPING)
+            setLine(3, app.hisaab.core.model.BillLine("Bag", Money(500)))
+            removeLine(3)
+            save()
+            waitFor { editor.value.done }
+        }
+        val again = vm().scan(bill.copy(upiRef = null))
+        assertEquals(listOf(null, DefaultSeed.SHOPPING, DefaultSeed.TAXES), again.form().lines.map { it.categoryId })
+        // A choice made here isn't undone by changing the shop.
+        again.setLineCategory(setOf(1), DefaultSeed.FOOD)
+        again.setMerchant("Elsewhere")
+        assertEquals(DefaultSeed.FOOD, again.form().lines[1].categoryId)
+    }
+
+    @Test fun `items can go to the expense the bank's SMS already recorded`() {
+        val id = runBlocking {
+            txns.add(
+                expense(50_000, at = java.time.Instant.parse("2026-11-05T14:12:00Z"), categoryId = DefaultSeed.OTHER_EXPENSE)
+                    .copy(source = TxnSource.SMS, status = TxnStatus.UNVERIFIED, upiRef = paid.upiRef, merchant = "SWIGGY LTD"),
+            )
+            txns.observeAll().first().single().id
+        }
+        val vm = vm().scan(bill)
+        waitFor { vm.editor.value.receipt?.duplicate?.single?.id == id }
+        vm.setCategory(DefaultSeed.FOOD)
+        vm.addItemsToDuplicate()
+        waitFor { vm.editor.value.done }
+        val saved = runBlocking { txns.observeAll().first() }.single()
+        assertEquals(listOf("Rice", "Mop", "Tax"), saved.lines.map { it.name })
+        assertEquals(DefaultSeed.FOOD, saved.categoryId)
+        assertEquals("SWIGGY LTD", saved.merchant)
+        assertEquals(TxnStatus.VERIFIED, saved.status)
+        assertEquals(TxnSource.SMS, saved.source)
+    }
+
+    @Test fun `a photo left by a cancelled camera is deleted`() {
+        val file = java.io.File(context.cacheDir, "receipts/photo.jpg").apply { parentFile!!.mkdirs(); writeText("photo") }
+        // As FileProvider would build it; it can't on Windows.
+        ReceiptPhotos(context).delete(android.net.Uri.parse("content://${context.packageName}.receipts/receipts/photo.jpg"))
+        assertTrue(!file.exists())
+    }
+
+    @Test fun `a doubtful amount stays blank, and a past day without a time is noon`() {
+        val vm = vm().scan(paid.copy(amount = null, time = null))
+        assertEquals("", vm.form().amountText)
+        assertEquals(java.time.LocalTime.NOON, vm.form().time)
+    }
+
+    @Test fun `warns about the same payment and still saves it when asked`() {
+        vm().scan(paid).run {
+            assertNull(editor.value.receipt!!.duplicate)
+            setCategory(DefaultSeed.FOOD)
+            save()
+            waitFor { editor.value.done }
+        }
+        // Same reference, another amount.
+        val again = vm().scan(paid.copy(amount = Money(7_700)))
+        waitFor { again.editor.value.receipt?.duplicate != null }
+        again.setCategory(DefaultSeed.FOOD)
+        again.save()
+        waitFor { again.editor.value.askAbout != null }
+        assertEquals("nothing is saved before the answer", 1, runBlocking { txns.observeAll().first() }.size)
+        again.saveAsNew()
+        waitFor { again.editor.value.done }
+        val saved = runBlocking { txns.observeAll().first() }
+        assertEquals(2, saved.size)
+        assertEquals(listOf("635812904417"), saved.mapNotNull { it.upiRef })
+        // No reference: the same amount on the same day is enough, and the warning follows the form.
+        val third = vm().scan(paid.copy(upiRef = null))
+        waitFor { third.editor.value.receipt?.duplicate?.single?.amount == Money(50_000) }
+        third.setAmount("501")
+        waitFor { third.editor.value.receipt!!.duplicate == null }
+    }
+
+    @Test fun `warns about a bill added by hand to a group`() {
+        val group = runBlocking { app.hisaab.data.repository.RoomTxnGroupRepository(db, clock).add(app.hisaab.core.model.TxnGroup(name = "Vadodara", icon = "flight", color = "blue")) }
+        vm(groupId = group).run {
+            setAmount("500")
+            setMerchant("Swiggy instamart")
+            setDate(java.time.LocalDate.of(2026, 11, 5))
+            setCategory(DefaultSeed.FOOD)
+            save()
+            waitFor { editor.value.done }
+        }
+        val vm = vm().scan(bill)
+        assertEquals("Swiggy instamart", vm.editor.value.receipt?.duplicate?.single?.merchant)
+        assertEquals(group, vm.editor.value.receipt?.duplicate?.single?.groupId)
+
+        // Save asks too, even with the card closed. Cancelling saves nothing; adding the items keeps one expense.
+        vm.closeReceipt()
+        vm.setCategory(DefaultSeed.FOOD)
+        vm.save()
+        waitFor { vm.editor.value.askAbout != null }
+        vm.dismissAsk()
+        assertTrue(!vm.editor.value.saving && !vm.editor.value.done)
+        vm.save()
+        waitFor { vm.editor.value.askAbout != null }
+        vm.addItemsToDuplicate()
+        waitFor { vm.editor.value.done }
+        val saved = runBlocking { txns.observeAll().first() }.single()
+        assertEquals(3, saved.lines.size)
+        assertEquals(group, saved.groupId)
+    }
+
+    @Test fun `asks about a bill entered item by item in a group`() {
+        val group = runBlocking { app.hisaab.data.repository.RoomTxnGroupRepository(db, clock).add(app.hisaab.core.model.TxnGroup(name = "Corner shop", icon = "flight", color = "blue")) }
+        listOf("300", "150", "50").forEach { amount ->
+            vm(groupId = group).run {
+                setAmount(amount)
+                setDate(java.time.LocalDate.of(2026, 11, 5))
+                setCategory(DefaultSeed.FOOD)
+                save()
+                waitFor { editor.value.done }
+            }
+        }
+        val vm = vm().scan(bill)
+        assertEquals("Corner shop", vm.editor.value.receipt?.duplicate?.groupName)
+        assertEquals(3, vm.editor.value.receipt?.duplicate?.entries?.size)
+        vm.setCategory(DefaultSeed.FOOD)
+        vm.save()
+        waitFor { vm.editor.value.askAbout != null }
+        vm.addItemsToDuplicate() // Not one expense, so there is nothing to add them to.
+        assertEquals(3, runBlocking { txns.observeAll().first() }.size)
+    }
+
+    @Test fun `typing an expense by hand never asks`() {
+        repeat(2) {
+            vm().run {
+                setAmount("20")
+                setCategory(DefaultSeed.FOOD)
+                save()
+                waitFor { editor.value.done }
+            }
+        }
+        assertEquals(2, runBlocking { txns.observeAll().first() }.size)
+    }
+
+    @Test fun `unreadable receipts leave the form alone and say so`() {
+        val vm = vm().scan(null)
+        assertNull(vm.editor.value.receipt)
+        assertEquals("Couldn't open that image", vm.editor.value.message)
+        vm.scan(ReceiptDraft())
+        assertTrue(vm.editor.value.message!!.startsWith("Couldn't read"))
+        assertEquals("", vm.form().amountText)
+    }
+
+    @Test fun `an image shared by another app is read on opening`() {
+        draft = paid
+        val vm = vm(shared = true)
+        waitFor { vm.form().merchant == "Swiggy" }
+    }
+
+    @Test fun `only content links from other apps are accepted`() {
+        val photos = ReceiptPhotos(context)
+        val shared = SharedReceipt(photos)
+        shared.offer(android.net.Uri.parse("file:///data/data/app.hisaab/databases/hisaab.db"))
+        assertNull(shared.waiting.value)
+        shared.offer(android.net.Uri.parse("content://${context.packageName}.receipts/receipts/x.jpg"))
+        assertNull(shared.waiting.value)
+        shared.offer(image)
+        assertEquals(image, shared.take())
+        // A photo taken here is our own file, and is fine.
+        val own = android.net.Uri.parse("content://${context.packageName}.receipts/receipts/x.jpg")
+        shared.scan(own)
+        assertEquals(own, shared.take())
+        assertNull(shared.take())
     }
 
     @Test fun `add to a group preselects it, and the group is saved and kept on edit`() {
@@ -329,5 +620,78 @@ class TransactionEditorViewModelTest : DbTest() {
         assertEquals(bank, new.form().accountId)
         new.setType(TxnType.TRANSFER)
         assertNull(new.form().accountId)
+    }
+
+    @Test fun `adding items to an expense gives it the reference and what was typed`() {
+        fun entered(ref: String?) = runBlocking {
+            (txns.add(expense(50_000, at = java.time.Instant.parse("2026-11-05T14:12:00Z"), categoryId = DefaultSeed.FOOD).copy(upiRef = ref, notes = "Lunch"))
+                as app.hisaab.domain.repository.InsertResult.Inserted).id
+        }
+        fun addItems(id: Long) = vm().scan(bill).run {
+            waitFor { editor.value.receipt?.duplicate?.single?.id == id }
+            setNotes("With Asha")
+            setCategory(DefaultSeed.SHOPPING)
+            addItemsToDuplicate()
+            waitFor { editor.value.done }
+            runBlocking { txns.get(id) }!!
+        }
+        val first = addItems(entered(null))
+        assertEquals("635812904417", first.upiRef)
+        assertEquals("Lunch\nWith Asha", first.notes)
+        assertEquals(DefaultSeed.SHOPPING, first.categoryId)
+        assertEquals(3, first.lines.size)
+    }
+
+    @Test fun `a reference another entry already has doesn't stop the items`() {
+        val id = runBlocking {
+            // The same reference, too far away in time to be the match.
+            txns.add(expense(1_000, at = java.time.Instant.parse("2026-09-01T10:00:00Z"), categoryId = DefaultSeed.FOOD).copy(upiRef = paid.upiRef))
+            (txns.add(expense(50_000, at = java.time.Instant.parse("2026-11-05T14:12:00Z"), categoryId = DefaultSeed.FOOD))
+                as app.hisaab.domain.repository.InsertResult.Inserted).id
+        }
+        val vm = vm().scan(bill)
+        waitFor { vm.editor.value.receipt?.duplicate?.single?.id == id }
+        vm.addItemsToDuplicate()
+        waitFor { vm.editor.value.done }
+        val saved = runBlocking { txns.get(id) }!!
+        assertNull(saved.upiRef)
+        assertEquals(3, saved.lines.size)
+    }
+
+    @Test fun `an archived category isn't used for new items, and an old bill still shows it`() {
+        vm().scan(bill).run {
+            setCategory(DefaultSeed.FOOD)
+            setLineCategory(setOf(1), DefaultSeed.SHOPPING)
+            save()
+            waitFor { editor.value.done }
+        }
+        val old = runBlocking {
+            db.categoryDao().update(db.categoryDao().getById(DefaultSeed.SHOPPING)!!.copy(isArchived = true))
+            txns.observeAll().first().single().id
+        }
+        assertNull(vm().scan(bill.copy(upiRef = null)).form().lines[1].categoryId)
+        val edit = vm(id = old)
+        waitFor { edit.state.value.categories.any { it.id == DefaultSeed.SHOPPING } }
+    }
+
+    @Test fun `huge item amounts don't crash the form`() {
+        val vm = vm()
+        vm.setAmount("90000000000000000")
+        vm.setLine(0, app.hisaab.core.model.BillLine("Off", Money(-Long.MAX_VALUE)))
+        assertNull(vm.form().unexplained)
+        assertNull(parseLineAmount("900000000000000", "INR"))
+        assertEquals(Money(-2_000), parseLineAmount("-20", "INR"))
+    }
+
+    @Test fun `a waiting photo is deleted when another image replaces it`() {
+        val file = java.io.File(context.cacheDir, "receipts/waiting.jpg").apply { parentFile!!.mkdirs(); writeText("photo") }
+        val photo = android.net.Uri.parse("content://${context.packageName}.receipts/receipts/waiting.jpg")
+        val shared = SharedReceipt(ReceiptPhotos(context))
+        shared.scan(photo)
+        shared.offer(android.net.Uri.parse("content://0@${context.packageName}.receipts/receipts/waiting.jpg"))
+        assertTrue(file.exists())
+        shared.offer(image)
+        assertFalse(file.exists())
+        assertEquals(image, shared.take())
     }
 }

@@ -302,6 +302,34 @@ class SmsProcessorTest : DbTest() {
         }
     }
 
+    @Test fun `a bank SMS that disagrees with the amount entered by hand is held, and merging takes the bank's`() = runTest {
+        suspend fun enter(amount: Long) = (txns.add(
+            Transaction(
+                type = TxnType.EXPENSE, amount = Money(amount), categoryId = DefaultSeed.FOOD, paymentMethod = PaymentMethod.UPI,
+                occurredAt = now, zoneId = clock.zone, source = TxnSource.MANUAL, upiRef = "530912345678",
+            ),
+        ) as app.hisaab.domain.repository.InsertResult.Inserted).id
+        val mine = enter(4_865)
+
+        val held = saved(process(swiggy))
+        assertEquals(TxnStatus.UNVERIFIED, held.status)
+        assertEquals(mine, held.duplicateOfId)
+        assertTrue(notifier.shown.single().isPendingDuplicate)
+        // The UPI app's alert for the same payment doesn't ask a second time.
+        val second = process("Dear UPI user A/C X4521 debited by 486.50 on date 07Nov26 trf to SWIGGY Refno 530912345678 -SBI", "JD-SBIUPI")
+        assertEquals(ProcessResult.Duplicate(held.id), second)
+
+        RecurringRepository(db, clock).mergeDuplicate(held.id)
+        val kept = txns.get(mine)!!
+        assertEquals(Money(48_650), kept.amount)
+        assertEquals("530912345678", kept.upiRef)
+        assertEquals(DefaultSeed.FOOD, kept.categoryId)
+        assertNull(txns.get(held.id))
+        // Another alert for the same payment is still only a duplicate.
+        val again = process("Dear UPI user A/C X4521 debited by 486.50 on date 07Nov26 trf to SWIGGY Refno 530912345678. -SBI", "JD-SBIUPI")
+        assertEquals(ProcessResult.Duplicate(mine), again)
+    }
+
     @Test fun `a debit near an auto-logged recurring entry is held as a possible duplicate`() = runTest {
         val recurring = RecurringRepository(db, clock)
         recurring.create(

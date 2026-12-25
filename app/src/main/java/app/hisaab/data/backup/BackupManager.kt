@@ -12,6 +12,7 @@ import app.hisaab.data.database.entity.ReminderStateEntity
 import app.hisaab.data.database.entity.SmsLogEntity
 import app.hisaab.data.database.entity.RecurringAmountEntity
 import app.hisaab.data.database.entity.TransactionEntity
+import app.hisaab.data.database.entity.TransactionLineEntity
 import app.hisaab.data.preferences.UserPreferencesRepository
 import kotlinx.coroutines.flow.first
 import java.time.Clock
@@ -59,7 +60,9 @@ class BackupManager @Inject constructor(
                 preferences = BackupPreferences(a.themeMode, a.dynamicColor, g.currency, g.notificationsEnabled, g.reminderDay, g.reminderMinuteOfDay),
                 accounts = dao.accounts().map { it.toBackup() },
                 categories = dao.categories().map { it.toBackup() },
-                transactions = dao.transactions().map { it.toBackup() },
+                transactions = dao.lines().groupBy { it.transactionId }.let { lines ->
+                    dao.transactions().map { it.toBackup(lines[it.id].orEmpty()) }
+                },
                 groups = dao.groups().map { it.toBackup() },
                 recurring = db.recurringDao().let { r ->
                     val amounts = r.allAmounts().groupBy { it.ruleId }
@@ -202,7 +205,13 @@ class BackupManager @Inject constructor(
             }
             // A clash on a unique reference means it's already here in another form: count it as skipped.
             val id = try {
-                dao.insertTransaction(e)
+                dao.insertTransaction(e).also { id ->
+                    db.transactionDao().insertLines(
+                        t.lines.mapIndexed { i, l ->
+                            TransactionLineEntity(0, id, i, l.kind, l.name, l.quantityMilli, l.amountMinor, l.categoryId?.let(catMap::getValue))
+                        },
+                    )
+                }
             } catch (c: android.database.sqlite.SQLiteConstraintException) {
                 null
             }

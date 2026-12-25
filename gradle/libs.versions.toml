@@ -25,7 +25,13 @@ benchmark = "1.4.1"
 profileinstaller = "1.4.1"
 uiautomator = "2.3.0"
 
+onnxruntime = "1.22.0"
+# Tests only. Later Windows builds need a newer C++ runtime than the one in Android Studio's JDK.
+onnxruntimeJvm = "1.20.0"
+
 [libraries]
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntimeJvm" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }

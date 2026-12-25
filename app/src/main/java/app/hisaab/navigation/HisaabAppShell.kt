@@ -81,6 +81,7 @@ import app.hisaab.feature.insights.InsightsScreen
 import app.hisaab.feature.insights.MonthDetailScreen
 import app.hisaab.feature.reports.ReportDetailScreen
 import app.hisaab.feature.reports.ReportsScreen
+import app.hisaab.feature.scan.ScanScreen
 import app.hisaab.feature.settings.AboutScreen
 import app.hisaab.feature.settings.BackupScreen
 import app.hisaab.feature.settings.SettingsScreen
@@ -91,6 +92,8 @@ fun HisaabAppShell(
     startDestination: Any,
     intents: Flow<Intent>,
     appMessages: AppMessages,
+    /** True when an image scanned here or shared by another app is waiting and the app is unlocked. */
+    receiptWaiting: Boolean = false,
     navController: NavHostController = rememberNavController(),
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -109,6 +112,12 @@ fun HisaabAppShell(
         destination?.hierarchy?.any { it.hasRoute(top.route::class) } == true
     }
     val onTopLevel = current != null
+
+    // First-run setup comes first; the receipt waits until it's done.
+    val ready = destination != null && !destination.hasRoute(OnboardingRoute::class)
+    LaunchedEffect(receiptWaiting, ready) {
+        if (receiptWaiting && ready) navController.navigate(TransactionEditorRoute(shared = true))
+    }
 
     val navigateTopLevel: (TopLevelDestination) -> Unit = { top ->
         navController.navigate(top.route) {
@@ -167,7 +176,7 @@ fun HisaabAppShell(
             snackbarHost = { SnackbarHost(snackbar) },
             floatingActionButton = {
                 AnimatedVisibility(
-                    visible = onTopLevel && current != TopLevelDestination.SETTINGS,
+                    visible = onTopLevel && current != TopLevelDestination.SETTINGS && current != TopLevelDestination.SCAN,
                     enter = scaleIn() + fadeIn(),
                     exit = scaleOut() + fadeOut(),
                 ) {
@@ -231,6 +240,7 @@ fun HisaabAppShell(
                         onOpenGroup = { navController.navigate(GroupDetailRoute(it)) },
                     )
                 }
+                composable<ScanRoute> { ScanScreen() }
                 composable<InsightsRoute> {
                     InsightsScreen(
                         onCategory = { id, m -> navController.navigate(CategoryDetailRoute(id, m.toString())) },

@@ -29,6 +29,10 @@ private val sections = listOf(
         "OTPs, offers and messages from personal numbers are never kept. Message text is never logged, and goes into a backup only if the backup has a password.",
         "Only the last 4 digits of account and card numbers are kept.",
     ),
+    "Receipts" to listOf(
+        "Receipts are read on this phone, by a model built into Hisaab. The image and its text are never kept or logged; only the details you save are.",
+        "Photos are taken by your camera app and deleted once read, so Hisaab needs no camera or storage permission.",
+    ),
     "Permissions" to listOf(
         "Read and receive SMS: to detect transactions (optional; manual entry and paste work without it).",
         "Notifications: detected transactions, the income reminder and monthly reports (optional).",
@@ -44,6 +48,8 @@ private val licences = listOf(
     "Kotlin, kotlinx.coroutines, kotlinx.serialization" to "Apache License 2.0, © JetBrains s.r.o.",
     "Dagger Hilt" to "Apache License 2.0, © The Dagger Authors",
     "SQLCipher for Android" to "BSD-style licence, © Zetetic LLC",
+    "ONNX Runtime" to "MIT License, © Microsoft Corporation",
+    "PP-OCRv5 text recognition models" to "Apache License 2.0, © PaddlePaddle Authors",
 )
 
 @Composable

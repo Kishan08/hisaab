@@ -5,6 +5,7 @@ import app.hisaab.data.database.entity.CategoryEntity
 import app.hisaab.data.database.entity.RecurringAmountEntity
 import app.hisaab.data.database.entity.RecurringRuleEntity
 import app.hisaab.data.database.entity.TransactionEntity
+import app.hisaab.data.database.entity.TransactionLineEntity
 import app.hisaab.data.database.entity.TxnGroupEntity
 
 // Field-by-field copies between database rows and backup records. Named arguments, so reordering a
@@ -70,7 +71,9 @@ internal fun BackupCategory.toEntity() = CategoryEntity(
     isInvestment = isInvestment,
 )
 
-internal fun TransactionEntity.toBackup() = BackupTransaction(
+internal fun TransactionLineEntity.toBackup() = BackupBillLine(name, kind, amountMinor, quantityMilli, categoryId)
+
+internal fun TransactionEntity.toBackup(lines: List<TransactionLineEntity>) = BackupTransaction(
     id = id,
     type = type,
     detail = detail,
@@ -99,6 +102,7 @@ internal fun TransactionEntity.toBackup() = BackupTransaction(
     groupId = groupId,
     recurringRuleId = recurringRuleId,
     recurringMonth = recurringMonth,
+    lines = lines.map { it.toBackup() },
 )
 
 internal fun BackupTransaction.toEntity() = TransactionEntity(

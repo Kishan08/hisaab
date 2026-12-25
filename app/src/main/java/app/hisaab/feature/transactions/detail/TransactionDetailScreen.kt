@@ -37,7 +37,11 @@ import androidx.lifecycle.viewModelScope
 import app.hisaab.core.designsystem.component.HisaabTile
 import app.hisaab.core.designsystem.theme.AmountLarge
 import app.hisaab.core.designsystem.theme.HisaabThemeExt
+import app.hisaab.core.model.Money
+import app.hisaab.core.model.MoneyFormat
 import app.hisaab.core.model.Transaction
+import app.hisaab.core.model.sum
+import app.hisaab.feature.transactions.editor.title
 import app.hisaab.core.model.TxnSource
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
@@ -166,6 +170,17 @@ fun TransactionDetailScreen(
 }
 
 @Composable
+private fun ItemRow(title: String, category: String?, amount: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            category?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Text(amount, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
 private fun DetailContent(
     t: Transaction,
     ui: DetailUiState,
@@ -185,7 +200,7 @@ private fun DetailContent(
             HisaabTile(Modifier.fillMaxWidth(), containerColor = c.warningTone.container, contentColor = c.warningTone.content) {
                 Text("Already logged?", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "A bank SMS and a recurring entry look like the same payment. Merge them into one, or keep both " +
+                    "A bank SMS and an entry you already have look like the same payment. Merge them into one, or keep both " +
                         "if they really are two payments. Not counted until you choose.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
@@ -258,6 +273,17 @@ private fun DetailContent(
                     Text("Ignored, so it isn't counted.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = { viewModel.confirm() }) { Text("Count it") }
                 }
+            }
+        }
+
+        if (t.lines.isNotEmpty()) {
+            HisaabTile(Modifier.fillMaxWidth()) {
+                Text("Items", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 4.dp))
+                t.lines.forEach { line ->
+                    ItemRow(line.title(), lookups.category(line.categoryId ?: t.categoryId)?.name, MoneyFormat.format(line.amount, t.currency))
+                }
+                val rest = t.amount - t.lines.map { it.amount }.sum()
+                if (rest != Money.ZERO) ItemRow("Not in the items", lookups.category(t.categoryId)?.name, MoneyFormat.format(rest, t.currency))
             }
         }
 

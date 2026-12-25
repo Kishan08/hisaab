@@ -150,6 +150,27 @@ class MigrationTest {
         }
     }
 
+    @Test fun `version 5 to 6 adds bill items and leaves transactions as they were`() = runTest {
+        helper.createDatabase(name, 5).use { db ->
+            db.execSQL("INSERT INTO categories (id, name, kind, icon, color, is_default, is_archived, sort_order, created_at) VALUES (1, 'Food', 'EXPENSE', 'x', 'BLUE', 0, 0, 1, 1)")
+            db.execSQL(
+                "INSERT INTO transactions (id, type, detail, amount_minor, currency, category_id, payment_method, occurred_at, zone_id, " +
+                    "attributed_month, source, status, created_at, updated_at) VALUES (7, 'EXPENSE', 'OTHER', 48600, 'INR', " +
+                    "1, 'UPI', 1, 'Asia/Kolkata', '2026-11', 'MANUAL', 'VERIFIED', 1, 1)",
+            )
+        }
+        helper.runMigrationsAndValidate(name, 6, true, *hisaabMigrations(clock)).use { db ->
+            fun count(sql: String) = db.query(sql).use { c -> c.moveToFirst(); c.getInt(0) }
+            assertEquals(1, count("SELECT COUNT(*) FROM transactions WHERE id = 7 AND amount_minor = 48600"))
+            assertEquals(0, count("SELECT COUNT(*) FROM transaction_lines"))
+            // Items go with their transaction.
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO transaction_lines (transaction_id, position, kind, name, amount_minor) VALUES (7, 0, 'ITEM', 'Tea', 48600)")
+            db.execSQL("DELETE FROM transactions")
+            assertEquals(0, count("SELECT COUNT(*) FROM transaction_lines"))
+        }
+    }
+
     /** What a pre-v5 install holds: the categories and built-in rules of that time, with the old columns. */
     private fun seedBeforeV5(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         DefaultSeed.categories.filter { it.since < DefaultSeed.CATEGORIES_V5 }.forEachIndexed { index, c ->
@@ -163,6 +184,6 @@ class MigrationTest {
     }
 
     private companion object {
-        const val LATEST = 5
+        const val LATEST = 6
     }
 }

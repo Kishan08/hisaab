@@ -28,7 +28,7 @@ Reviewed `sarim2000/pennywiseai-tracker`:
 | Separate pure-Kotlin `parser-core` module with one parser class per bank (≈180 banks) | Same split: `:sms-parser` is a JVM-only module, unit-testable without Android. Start with ~10 Indian banks/wallets, written from scratch |
 | Rules engine (conditions + actions: set category, block, etc.) | Simpler first version: merchant→category rules learned from corrections; a full rules engine is a later option |
 | Account key `BankName‖Last4` | Accounts identified by institution + masked last 4 digits |
-| On-device LLM chat | **Out of scope.** No AI/ML dependency; heuristics only |
+| On-device LLM chat | **Out of scope.** The only model is the text recogniser for receipts (12.11, decided 2026-12-25; this replaces "no AI/ML dependency"). Everything else is heuristics |
 | Widgets, multi-currency, budgets | Later. Currency field exists from day 1 so multi-currency stays possible |
 
 Hisaab differs in UI, architecture, schema, branding and parsing code.
@@ -503,6 +503,59 @@ PennyWise was used as a reference for behaviour only. The rules, word lists and 
   0.3.0 was only installed locally, never tagged.
 - **`PickerSheet`** (search and icon grid) is shared by categories and groups. The editors show 6 frequent categories
   plus "All categories", and one row for the group.
+
+## 12.11 Receipt scanning (0.5.0)
+
+- **Entry points**: the Scan tab (camera app through `FileProvider`, or the photo picker) and an
+  `ACTION_SEND image/*` share target. No new permissions. A shared image waits for onboarding and the app lock.
+- **Always confirmed**: a scan only fills the add screen. It never replaces what the user typed, and warns about an
+  expense with the same UPI reference, or the same amount on the same day. The UPI reference is saved, so a bank SMS that
+  arrives later is recognised as the same payment. If that SMS has another amount, it's held under "Already logged?" to
+  merge (the bank's amount wins) or keep.
+- **Engine** (`receipt/ocr`): PP-OCRv5 mobile detection and English recognition on ONNX Runtime. Tesseract was compared:
+  it missed the main amount on 2 of 4 rendered UPI screens and the total on a simulated bill photo. Models come from
+  `huggingface.co/PaddlePaddle` (`PP-OCRv5_mobile_det_onnx`, `en_PP-OCRv5_mobile_rec_onnx`, Apache-2.0).
+- **The missing "₹"**: the model never writes it and often turns it into a digit ("₹500" → "2500"). It does leave a tiny
+  score where the sign was. On 384 rendered amounts in 8 fonts that separated "misread" from "left out" every time, with
+  no false alarms on 192 plain numbers. `LineDecoder` uses it; weak scores leave the amount blank and offer both readings.
+- **Parser** (`domain/receipt`: `ReceiptRows`, `ReceiptAmount`, `ReceiptParser`): pure Kotlin. Joins labels and values into rows, ranks totals by their label, day-first
+  dates. A plain number beside an amount under one "Total" is an item count. With no labelled total the amount stays blank and the largest figures are offered.
+- **Measured** on 85 bills: 6 phone photos of the owner's bills and 79 public samples (19 Indian shop and restaurant
+  receipts, 12 Indian pharmacy invoices, 26 computer-made Indian invoices, 12 Sri Lankan fuel slips, 10 Malaysian
+  receipts). The amount was filled in correctly on 78, left blank with the right one offered on 6, and wrong by 0.01 on 1
+  (a blurred digit). Real GPay and PhonePe screenshots haven't been tested.
+- `BillSamplesTest` scans those bills and fails if any is read worse than before. They're private, so `bill-samples/` is
+  ignored by git and the test is skipped without it. `bill-samples/expected.tsv` holds the answers and says how to add a bill.
+  `ReceiptParserTest` and `OcrEngineTest` cover the same rules with made-up text and always run.
+- Photos taken sideways or upside down are turned before reading, and `PageTilt` follows a slope that changes down the page.
+- "Paid via Card" doesn't say debit or credit, so the user is asked to choose.
+- **Privacy**: camera photos are deleted once read (leftovers over an hour old at the next start), other images are never copied, and the
+  preview lives in memory only. No receipt text is stored or logged.
+- **Size**: the APK grew from 24.9 MB to 52.9 MB, with native libraries now compressed. ONNX Runtime stays at 1.22.0:
+  later Android builds are up to twice as large. Tests use the 1.20.0 desktop build, because later Windows builds don't
+  load in Android Studio's JDK.
+
+## 12.12 Bill items (0.5.0)
+
+- **Model**: a transaction has optional `lines` (`BillLine`: ITEM, TAX or CHARGE). A line without a category follows the
+  expense's own. `Transaction.parts()` splits a bill by category and always adds up to the amount: whatever the lines don't
+  explain goes to the expense's category, so totals never depend on how well a bill was read.
+- **Reports** (`Ledger`, `Totals`) work on parts but count a bill once. Search and category filters look at items. Report
+  hashes include items only when there are some, so older saved reports aren't marked out of date.
+- **Storage**: database v6 adds `transaction_lines` (deleted with its transaction). Backup version 4 and the CSV include items.
+- **Reading** (`ReceiptItems`): rows between the column headings and the totals. A quantity is kept only when quantity × rate
+  equals the amount. Bills print one tax several times, or mention tax the prices already include, so the fewest charges that
+  bring the items to the total are used. CGST, SGST, IGST and VAT become one "Tax" line. Without headings, items are kept only
+  when they add up. Items that add up also settle a doubtful total.
+- **Learning** (`EntryHistory.lineCategory`): by item name from saved bills, at the same shop first, then any shop. Tax starts
+  in Taxes. No separate rules table.
+- **Scan tab**: hands the image to `SharedReceipt`, so scanned and shared images open the add screen the same way. When the
+  payment is already recorded without items, they can be added to that expense.
+- **Already recorded?** (`ScannedPayment`): same UPI reference, same amount that day, or same amount at a similar shop name
+  within 3 days; under a rupee apart counts as the same. Also a bill entered item by item: a group that adds up to it that
+  day, or entries matching items worth at least half of it. The receipt card warns, and Save asks before adding a second one.
+- **Measured** on the 73 sample bills that aren't fuel slips: items add up to the bill on 56, and on all 6 of the
+  user's own. Most of the rest have a misread digit. `BillSamplesTest` checks the item counts.
 
 ## 13. Build & signing (no standalone Java)
 

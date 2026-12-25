@@ -7,9 +7,12 @@ import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
 import app.hisaab.core.model.investmentIds
+import app.hisaab.core.model.parts
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import java.util.Collections
+import java.util.IdentityHashMap
 import kotlin.math.abs
 
 /** Integer helpers so percentages and averages never go through floating point. */
@@ -143,19 +146,29 @@ class Ledger(transactions: List<Transaction>, categories: List<Category>, val to
 
     private val investmentIds: Set<Long> = categories.investmentIds()
 
+    /** [of] split by category (see [parts]); every other figure than its category share counts [of] once. */
+    private class Part(val of: Transaction, val share: Transaction)
+
+    private fun split(rows: List<Transaction>) = rows.flatMap { t -> t.parts().map { Part(t, it) } }
+
+    /** Distinct transactions, by identity: two equal ones are still two. */
+    private fun count(parts: List<Part>, type: TxnType = TxnType.EXPENSE): Int =
+        parts.mapNotNullTo(Collections.newSetFromMap(IdentityHashMap())) { p -> p.of.takeIf { it.type == type } }.size
+
     /** Expenses and refunds outside investment categories: what "spending" means everywhere. */
     private fun isSpend(t: Transaction) = isOutgoing(t) && t.categoryId !in investmentIds
     private fun isInvested(t: Transaction) = isOutgoing(t) && t.categoryId in investmentIds
     private fun isOutgoing(t: Transaction) = t.type == TxnType.EXPENSE || t.type == TxnType.REFUND
 
-    private val spending = counted.filter(::isSpend)
-    private val spendByMonth: Map<YearMonth, Long> = spending.groupBy { it.attributedMonth }.mapValues { (_, l) -> l.sumOf(::signed) }
-    private val expenseCountByMonth: Map<YearMonth, Int> = spending.groupBy { it.attributedMonth }.mapValues { (_, l) -> l.count { it.type == TxnType.EXPENSE } }
+    private val outgoing = split(counted.filter(::isOutgoing))
+    private val spending = outgoing.filter { isSpend(it.share) }
+    private val spendByMonth: Map<YearMonth, Long> = spending.groupBy { it.of.attributedMonth }.mapValues { (_, l) -> l.sumOf { signed(it.share) } }
+    private val expenseCountByMonth: Map<YearMonth, Int> = spending.groupBy { it.of.attributedMonth }.mapValues { (_, l) -> count(l) }
 
     /** Spending per category per month: own rows, and rolled up to the top-level category. */
     // Investments get series too, so their category page works; category breakdowns leave them out.
-    private val ownSeries: Map<Long?, Series> = seriesBy(counted.filter(::isOutgoing)) { it.categoryId }
-    private val rootSeries: Map<Long?, Series> = seriesBy(counted.filter(::isOutgoing)) { rootCategoryId(it.categoryId) }
+    private val ownSeries: Map<Long?, Series> = seriesBy { it.categoryId }
+    private val rootSeries: Map<Long?, Series> = seriesBy { rootCategoryId(it.categoryId) }
 
     private class Series(val amounts: Map<YearMonth, Long>, val counts: Map<YearMonth, Int>) {
         val firstUse: YearMonth? = amounts.keys.minOrNull()
@@ -163,10 +176,10 @@ class Ledger(transactions: List<Transaction>, categories: List<Category>, val to
         fun count(m: YearMonth) = counts[m] ?: 0
     }
 
-    private fun seriesBy(rows: List<Transaction>, key: (Transaction) -> Long?): Map<Long?, Series> =
-        rows.groupBy(key).mapValues { (_, list) ->
-            val byM = list.groupBy { it.attributedMonth }
-            Series(byM.mapValues { (_, l) -> l.sumOf(::signed) }, byM.mapValues { (_, l) -> l.count { it.type == TxnType.EXPENSE } })
+    private fun seriesBy(key: (Transaction) -> Long?): Map<Long?, Series> =
+        outgoing.groupBy { key(it.share) }.mapValues { (_, list) ->
+            val byM = list.groupBy { it.of.attributedMonth }
+            Series(byM.mapValues { (_, l) -> l.sumOf { signed(it.share) } }, byM.mapValues { (_, l) -> count(l) })
         }
 
     /** A subcategory's spending counts towards its parent in roll-ups. */
@@ -180,18 +193,18 @@ class Ledger(transactions: List<Transaction>, categories: List<Category>, val to
     // --- totals ---
 
     fun summary(range: MonthRange): PeriodSummary {
-        val all = range.months.flatMap { byMonth[it].orEmpty() }
-        val rows = all.filterNot(::isInvested)
-        fun total(type: TxnType) = Money(rows.filter { it.type == type }.sumOf { it.amount.minor })
+        val all = split(range.months.flatMap { byMonth[it].orEmpty() })
+        val rows = all.filterNot { isInvested(it.share) }
+        fun total(type: TxnType) = Money(rows.filter { it.of.type == type }.sumOf { it.share.amount.minor })
         return PeriodSummary(
             range = range,
             income = total(TxnType.INCOME),
             spent = total(TxnType.EXPENSE),
             refunded = total(TxnType.REFUND),
-            expenseCount = rows.count { it.type == TxnType.EXPENSE },
-            incomeCount = rows.count { it.type == TxnType.INCOME },
-            refundCount = rows.count { it.type == TxnType.REFUND },
-            invested = Money(all.filter(::isInvested).sumOf(::signed)),
+            expenseCount = count(rows, TxnType.EXPENSE),
+            incomeCount = count(rows, TxnType.INCOME),
+            refundCount = count(rows, TxnType.REFUND),
+            invested = Money(all.filter { isInvested(it.share) }.sumOf { signed(it.share) }),
         )
     }
 
@@ -234,7 +247,7 @@ class Ledger(transactions: List<Transaction>, categories: List<Category>, val to
         val prev = lastCompletedMonth
         val lastDay = minOf(today.dayOfMonth, prev.lengthOfMonth())
         return Money(
-            byMonth[prev].orEmpty()
+            byMonth[prev].orEmpty().flatMap { it.parts() }
                 .filter { isSpend(it) && it.localDate().let { d -> YearMonth.from(d) != prev || d.dayOfMonth <= lastDay } }
                 .sumOf(::signed),
         )
@@ -269,10 +282,10 @@ class Ledger(transactions: List<Transaction>, categories: List<Category>, val to
 
     /** Net spending (expenses minus refunds) in [range] split by [key], largest first, with each row's share. */
     private fun <K> spendBy(range: MonthRange, keepNegative: Boolean, key: (Transaction) -> K): List<SpendRow<K>> {
-        val rows = range.months.flatMap { byMonth[it].orEmpty() }
-            .filter(::isSpend)
-            .groupBy(key)
-            .map { (k, l) -> Triple(k, l.sumOf(::signed), l.count { t -> t.type == TxnType.EXPENSE }) }
+        val rows = split(range.months.flatMap { byMonth[it].orEmpty() })
+            .filter { isSpend(it.share) }
+            .groupBy { key(it.of) }
+            .map { (k, l) -> Triple(k, l.sumOf { signed(it.share) }, count(l)) }
             .filter { (_, amount, _) -> amount > 0 || (keepNegative && amount != 0L) }
         val total = rows.sumOf { maxOf(it.second, 0L) }
         return rows.sortedByDescending { it.second }
@@ -282,7 +295,7 @@ class Ledger(transactions: List<Transaction>, categories: List<Category>, val to
     /** Spending per day of [month] (index 0 is the 1st), by the day it happened. */
     fun daily(month: YearMonth): List<Money> {
         val days = LongArray(month.lengthOfMonth())
-        byMonth[month].orEmpty().filter(::isSpend).forEach { t ->
+        byMonth[month].orEmpty().flatMap { it.parts() }.filter(::isSpend).forEach { t ->
             val d = t.localDate()
             if (YearMonth.from(d) == month) days[d.dayOfMonth - 1] += signed(t)
         }

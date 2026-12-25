@@ -1,0 +1,8 @@
+• New Scan tab: fill in an expense from a bill photo or payment screenshot
+• You check every detail before saving, with a warning if it's already recorded
+• Bills are read on your phone and the image isn't kept
+• Bills list their items, tax and discounts, each with its own category
+• Reports count each item in its own category
+• Add a bill's items to an expense you already have
+• Backups and CSV export include items
+• The app is larger because the reading model is included

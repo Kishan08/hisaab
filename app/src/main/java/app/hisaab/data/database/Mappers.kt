@@ -1,6 +1,7 @@
 package app.hisaab.data.database
 
 import app.hisaab.core.model.Account
+import app.hisaab.core.model.BillLine
 import app.hisaab.core.model.Category
 import app.hisaab.core.model.MerchantRule
 import app.hisaab.core.model.Money
@@ -10,6 +11,8 @@ import app.hisaab.data.database.entity.AccountEntity
 import app.hisaab.data.database.entity.CategoryEntity
 import app.hisaab.data.database.entity.MerchantRuleEntity
 import app.hisaab.data.database.entity.TransactionEntity
+import app.hisaab.data.database.entity.TransactionLineEntity
+import app.hisaab.data.database.entity.TransactionWithLines
 import app.hisaab.data.database.entity.TxnGroupEntity
 import java.time.Instant
 import java.time.YearMonth
@@ -78,6 +81,14 @@ fun Transaction.toEntity() = TransactionEntity(
     recurringMonth = recurringMonth?.toString(),
     duplicateOfId = duplicateOfId,
 )
+
+fun TransactionWithLines.toModel() = transaction.toModel().copy(lines = lines.sortedBy { it.position }.map { it.toModel() })
+
+fun TransactionLineEntity.toModel() = BillLine(name, Money(amountMinor), kind, categoryId, quantityMilli)
+
+fun List<BillLine>.toEntities(transactionId: Long) = mapIndexed { i, l ->
+    TransactionLineEntity(0, transactionId, i, l.kind, l.name.trim(), l.quantityMilli, l.amount.minor, l.categoryId)
+}
 
 fun TxnGroupEntity.toModel() = TxnGroup(
     id = id,

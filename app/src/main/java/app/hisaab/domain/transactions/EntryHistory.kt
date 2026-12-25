@@ -1,5 +1,7 @@
 package app.hisaab.domain.transactions
 
+import app.hisaab.core.model.BillLine
+import app.hisaab.core.model.BillLineKind
 import app.hisaab.core.model.PaymentMethod
 import app.hisaab.core.model.TxnType
 
@@ -20,8 +22,11 @@ data class PastEntry(
 /** How something was paid. Learned as a pair, so the account always fits the method. */
 data class Payment(val method: PaymentMethod, val accountId: Long?)
 
-/** Defaults and suggestions learned from past [entries], which are ordered newest first. */
-class EntryHistory(private val entries: List<PastEntry> = emptyList()) {
+/** One line of a past bill. A null [categoryId] means it was left in the bill's own category. */
+data class PastLine(val merchant: String?, val kind: BillLineKind, val name: String, val categoryId: Long?)
+
+/** Defaults and suggestions learned from past [entries] and bill [lines], which are ordered newest first. */
+class EntryHistory(private val entries: List<PastEntry> = emptyList(), private val lines: List<PastLine> = emptyList()) {
 
     /** Past names containing [query], most used first, then most recent. A name already typed in full isn't offered. */
     fun merchants(type: TxnType, query: String, limit: Int = MERCHANT_LIMIT): List<String> {
@@ -41,6 +46,20 @@ class EntryHistory(private val entries: List<PastEntry> = emptyList()) {
     /** The category last used for [merchant]. */
     fun categoryFor(type: TxnType, merchant: String): Long? =
         entries.firstOrNull { it.type == type && it.isFrom(merchant) && it.categoryId != null }?.categoryId
+
+    /**
+     * The category of a bill line: what the user last chose for it at [merchant], or else at any other shop. Null
+     * means the bill's own category. Tax starts in [taxes] and is learned like an item.
+     */
+    fun lineCategory(line: BillLine, merchant: String, taxes: Long?): Long? {
+        val same = lines.filter { it.kind == line.kind && key(it.name) == key(line.name) }
+        same.firstOrNull { merchant.isNotBlank() && it.merchant?.trim().equals(merchant.trim(), ignoreCase = true) }?.let { return it.categoryId }
+        // Being left in another shop's category says nothing about this shop.
+        return same.firstOrNull { it.categoryId != null }?.categoryId ?: taxes.takeIf { line.kind == BillLineKind.TAX }
+    }
+
+    /** Spacing and punctuation vary between scans of the same item. */
+    private fun key(name: String) = name.lowercase().filter(Char::isLetterOrDigit)
 
     /** Categories by how often they're used, then most recent. */
     fun frequentCategories(type: TxnType): List<Long> =

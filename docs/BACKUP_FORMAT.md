@@ -1,4 +1,4 @@
-# Hisaab backup format (version 2)
+# Hisaab backup format (version 4)
 
 A backup is one UTF-8 JSON file, made from **Settings → Backup & export** and saved wherever the user picks
 (Storage Access Framework). Hisaab never uploads it anywhere.
@@ -8,7 +8,7 @@ A backup is one UTF-8 JSON file, made from **Settings → Backup & export** and 
 ```json
 {
   "format": "hisaab-backup",
-  "version": 2,
+  "version": 4,
   "createdAtMillis": 1794292200000,
   "appVersion": "0.1.0",
   "preferences": { "themeMode": "SYSTEM", "dynamicColor": false, "currency": "INR",
@@ -32,6 +32,9 @@ A backup is one UTF-8 JSON file, made from **Settings → Backup & export** and 
 - **Money** is an integer number of minor units (paise for INR): `48600` = ₹486.00. No floating point anywhere.
 - **Times** are epoch milliseconds (UTC); `zoneId` records the zone the transaction happened in.
 - **Ids** link rows inside the file only (a transaction's `categoryId` → a category's `id`). A restore assigns new ids.
+- **Bill items** are a transaction's optional `lines`: `name`, `kind` (ITEM | TAX | CHARGE), `amountMinor` (line total, negative
+  for a discount), and optionally `quantityMilli` (thousandths: 2 pieces = `2000`) and `categoryId`. Without a `categoryId` the
+  line belongs to the transaction's category, and so does any part of the amount the lines don't explain.
 - **Enums** are stored by name: `type` EXPENSE | INCOME | REFUND | TRANSFER | EXCLUDED; `status` VERIFIED | UNVERIFIED | IGNORED; and so on.
 - **Reports** keep their frozen JSON (`payloadJson`, `MonthlyReport` schema 1) byte for byte.
 - `smsMessages` (stored bank SMS: `sender`, `receivedAt`, `fingerprint`, `parseResult`, `templateId`, `body`, `rejectReason`) is filled **only in password-protected backups**; a plain backup has an empty list. Restore adds messages by fingerprint and fills in text for ones already seen. Only the last 4 digits of account numbers are kept (`maskLast4` is 1–4 digits: some SMS show only 3).
@@ -70,12 +73,15 @@ are not restored.
 ## Transactions CSV
 
 **Export CSV** writes every transaction (RFC 4180, UTF-8 with BOM, oldest first) with the columns
-`date,time,type,amount,currency,category,parent_category,account,to_account,payment_method,merchant,description,notes,status,counted_in_month,source,upi_ref,bank_ref,group`.
+`date,time,type,amount,currency,category,parent_category,account,to_account,payment_method,merchant,description,notes,status,counted_in_month,source,upi_ref,bank_ref,group,items`.
+`items` lists a bill's lines as `name amount [category]`, separated by `; `. A line without a category is in the transaction's own.
 Amounts are positive decimals. Text starting with `= + - @` gets a leading `'` so spreadsheets don't run it as a
 formula. The CSV is for spreadsheets only and can't be restored from.
 
 ## Version history
 
+- **4** (app 0.5.0): adds each transaction's optional `lines`.
+- **3** (app 0.2.0): adds `recurring`, each transaction's `recurringRuleId` and `recurringMonth`, and categories' `isInvestment`.
 - **2** (app 0.1.0): adds `groups` and each transaction's optional `groupId`. A transaction keeps its own
   category; a group only collects transactions. Version 1 files have neither field and restore unchanged.
 - **1** (app 0.0.1): first format.

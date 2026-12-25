@@ -1,0 +1,3 @@
+*.onnx binary
+# One character per line; a changed line ending would become part of every character.
+app/src/main/assets/ocr/characters.txt text eol=lf

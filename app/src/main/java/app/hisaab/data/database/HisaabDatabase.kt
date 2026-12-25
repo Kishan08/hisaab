@@ -27,6 +27,7 @@ import app.hisaab.data.database.entity.RecurringRuleEntity
 import app.hisaab.data.database.entity.ReminderStateEntity
 import app.hisaab.data.database.entity.SmsLogEntity
 import app.hisaab.data.database.entity.TransactionEntity
+import app.hisaab.data.database.entity.TransactionLineEntity
 import app.hisaab.data.database.entity.TxnGroupEntity
 import java.time.Clock
 
@@ -35,6 +36,7 @@ import java.time.Clock
         AccountEntity::class,
         CategoryEntity::class,
         TransactionEntity::class,
+        TransactionLineEntity::class,
         SmsLogEntity::class,
         MerchantRuleEntity::class,
         ParserRuleEntity::class,
@@ -44,7 +46,7 @@ import java.time.Clock
         RecurringRuleEntity::class,
         RecurringAmountEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class HisaabDatabase : RoomDatabase() {
@@ -225,9 +227,25 @@ class AddRecurringMigration(private val clock: Clock) : Migration(4, 5) {
     }
 }
 
+/** Version 6 adds the items of a bill. Existing transactions have none. */
+object AddBillLinesMigration : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `transaction_lines` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`transaction_id` INTEGER NOT NULL, `position` INTEGER NOT NULL, `kind` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`quantity_milli` INTEGER, `amount_minor` INTEGER NOT NULL, `category_id` INTEGER, " +
+                "FOREIGN KEY(`transaction_id`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`category_id`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_lines_transaction_id` ON `transaction_lines` (`transaction_id`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_lines_category_id` ON `transaction_lines` (`category_id`)")
+    }
+}
+
 fun hisaabMigrations(clock: Clock): Array<Migration> = arrayOf(
     AddBuiltInRulesMigration(clock, 1, 2),
     StoreSmsTextMigration,
     AddGroupsMigration,
     AddRecurringMigration(clock),
+    AddBillLinesMigration,
 )

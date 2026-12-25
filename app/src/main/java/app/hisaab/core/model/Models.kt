@@ -43,8 +43,64 @@ data class Transaction(
      * held UNVERIFIED until the user merges the two or keeps both.
      */
     val duplicateOfId: Long? = null,
+    /** What was bought, for a bill split into items. Empty for most rows. See [parts]. */
+    val lines: List<BillLine> = emptyList(),
 ) {
     val isPendingDuplicate: Boolean get() = duplicateOfId != null && status == TxnStatus.UNVERIFIED
+}
+
+/** ITEM is something bought. CHARGE is a discount (negative), service charge, delivery or rounding. */
+enum class BillLineKind { ITEM, TAX, CHARGE }
+
+/** One line of a bill. */
+data class BillLine(
+    val name: String,
+    /** Line total, not the price of one. Negative for a discount. */
+    val amount: Money,
+    val kind: BillLineKind = BillLineKind.ITEM,
+    /** Null means the category of the whole expense. */
+    val categoryId: Long? = null,
+    /** In thousandths, so 0.5 kg is 500. */
+    val quantityMilli: Long? = null,
+) {
+    companion object {
+        /** ₹1,000 crore. Far above any bill, and low enough that adding lines up can't overflow. */
+        const val MAX_MINOR = 1_000_000_000_000L
+    }
+}
+
+/**
+ * The transaction split by category, one copy per category, adding up to exactly [Transaction.amount]. Whatever the
+ * lines leave unexplained goes to the transaction's own category, so totals never depend on how well a bill was read.
+ * A category that would end up below zero, because of a large discount, takes its share from the others instead.
+ */
+fun Transaction.parts(): List<Transaction> {
+    if (lines.isEmpty()) return listOf(this)
+    val byCategory = LinkedHashMap<Long?, Long>()
+    byCategory[categoryId] = amount.minor - lines.sumOf { it.amount.minor }
+    lines.forEach { byCategory.merge(it.categoryId ?: categoryId, it.amount.minor, Long::plus) }
+    val shares = if (byCategory.values.any { it < 0 }) withoutNegatives(byCategory, amount.minor) else byCategory
+    return shares.filterValues { it != 0L }.map { (id, minor) -> copy(categoryId = id, amount = Money(minor), lines = emptyList()) }
+}
+
+/** The positive [shares], scaled down to add up to exactly [total]. */
+private fun withoutNegatives(shares: Map<Long?, Long>, total: Long): Map<Long?, Long> {
+    val positive = shares.filterValues { it > 0 }
+    val sum = positive.values.sum().toBigInteger()
+    var seen = 0L
+    var given = 0L
+    // Rounding the running total, not each share, leaves no paisa over.
+    return positive.mapValues { (_, share) ->
+        seen += share
+        val upTo = (seen.toBigInteger() * total.toBigInteger() / sum).toLong()
+        (upTo - given).also { given = upTo }
+    }
+}
+
+/** This transaction with only the money filed under [categoryIds], or null when there's none. */
+fun Transaction.within(categoryIds: Set<Long>): Transaction? {
+    val inside = parts().filter { it.categoryId in categoryIds }
+    return if (inside.isEmpty()) null else copy(amount = Money(inside.sumOf { it.amount.minor }))
 }
 
 /** A user-made bucket of transactions, e.g. one shopping trip or one card bill. */

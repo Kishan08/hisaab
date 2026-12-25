@@ -23,7 +23,7 @@ import javax.inject.Inject
 object TransactionCsv {
     val HEADER = listOf(
         "date", "time", "type", "amount", "currency", "category", "parent_category", "account", "to_account",
-        "payment_method", "merchant", "description", "notes", "status", "counted_in_month", "source", "upi_ref", "bank_ref", "group",
+        "payment_method", "merchant", "description", "notes", "status", "counted_in_month", "source", "upi_ref", "bank_ref", "group", "items",
     )
 
     fun write(b: Backup): String {
@@ -44,6 +44,10 @@ object TransactionCsv {
                     cat?.name.orEmpty(), parent?.name.orEmpty(), t.accountId?.let(accounts::get)?.name.orEmpty(), t.toAccountId?.let(accounts::get)?.name.orEmpty(),
                     t.paymentMethod.name, t.merchant.orEmpty(), t.description.orEmpty(), t.notes.orEmpty(), t.status.name, t.attributedMonth,
                     t.source.name, t.upiRef.orEmpty(), t.bankRef.orEmpty(), t.groupId?.let(groups::get)?.name.orEmpty(),
+                    t.lines.joinToString("; ") { l ->
+                        val amount = BigDecimal.valueOf(l.amountMinor, digits).toPlainString()
+                        l.name + " " + amount + (l.categoryId?.let(cats::get)?.let { " [${it.name}]" }.orEmpty())
+                    },
                 )
                 append(cells.joinToString(",") { ReportCsv.cell(it) }).append("\r\n")
             }
