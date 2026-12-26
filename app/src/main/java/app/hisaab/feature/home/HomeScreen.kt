@@ -179,18 +179,14 @@ private fun OverviewTiles(ui: HomeUiState, monthName: String) {
                 description = "Running total through the month: ${money(Money(ui.pace.lastOrNull() ?: 0))} so far" +
                     if (hasLast) ", ${money(Money(ui.lastPace.last()))} in all of $lastName" else "",
             )
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("1", style = MaterialTheme.typography.labelSmall, color = muted)
-                if (hasLast) {
-                    Text(
-                        "solid: $monthName · dashed: $lastName",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = muted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                    )
-                }
-                Text("31", style = MaterialTheme.typography.labelSmall, color = muted)
+            if (hasLast) {
+                Text(
+                    "Solid: $monthName · Dashed: $lastName",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
             }
         }
     }
