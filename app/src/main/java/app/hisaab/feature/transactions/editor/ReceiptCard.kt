@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import app.hisaab.core.designsystem.component.ActionChip
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,14 +48,11 @@ internal fun ReceiptCard(receipt: ReceiptCheck, today: LocalDate, onAmount: (Mon
     HisaabTile(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (receipt.scanning) "Reading receipt…" else "Check these details",
+                "Check these details",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = if (receipt.scanning) "Stop reading" else "Remove receipt") }
-        }
-        if (receipt.scanning) {
-            CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(16.dp))
+            IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, contentDescription = "Remove receipt") }
         }
         receipt.preview?.let { bitmap ->
             Image(

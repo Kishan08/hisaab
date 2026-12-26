@@ -1,5 +1,9 @@
 package app.hisaab.feature.transactions.editor
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -41,9 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -59,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -107,6 +106,7 @@ fun TransactionEditorScreen(onDone: () -> Unit, onPasteSms: () -> Unit, viewMode
     }
     var confirmDelete by remember { mutableStateOf(false) }
     val form = e.form
+    val scan = e.receipt?.takeIf { it.scanning }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -116,6 +116,7 @@ fun TransactionEditorScreen(onDone: () -> Unit, onPasteSms: () -> Unit, viewMode
                 title = when {
                     e.isEdit -> "Edit transaction"
                     form == null -> ""
+                    scan != null -> "Reading receipt"
                     else -> "New ${form.type.label.lowercase()}"
                 },
                 onBack = onDone,
@@ -125,7 +126,9 @@ fun TransactionEditorScreen(onDone: () -> Unit, onPasteSms: () -> Unit, viewMode
                     if (form != null && !e.isEdit && e.receipt == null) {
                         IconButton(onClick = onPasteSms) { Icon(Icons.Outlined.Sms, contentDescription = "Fill from a bank SMS") }
                     }
-                    Button(onClick = viewModel::save, enabled = form != null && !e.saving, modifier = Modifier.padding(end = 12.dp)) { Text("Save") }
+                    if (scan == null) {
+                        Button(onClick = viewModel::save, enabled = form != null && !e.saving, modifier = Modifier.padding(end = 12.dp)) { Text("Save") }
+                    }
                 },
             )
         },
@@ -136,14 +139,19 @@ fun TransactionEditorScreen(onDone: () -> Unit, onPasteSms: () -> Unit, viewMode
             }
             return@Scaffold
         }
-        EditorContent(
-            ui = ui,
-            e = e,
-            form = form,
-            viewModel = viewModel,
-            onDelete = { confirmDelete = true },
+        AnimatedContent(
+            targetState = scan,
             modifier = Modifier.padding(padding),
-        )
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            contentKey = { it != null },
+            label = "scan",
+        ) { scanning ->
+            if (scanning != null) {
+                ReceiptScanView(scanning.progress, onStop = viewModel::stopScan)
+            } else {
+                EditorContent(ui = ui, e = e, form = form, viewModel = viewModel, onDelete = { confirmDelete = true })
+            }
+        }
     }
 
     e.askAbout?.let { recorded ->
@@ -221,7 +229,7 @@ private fun EditorContent(
         SegmentedChoice(types, form.type, { it.label }, viewModel::setType, Modifier.fillMaxWidth(), fill = true)
 
         val receipt = e.receipt
-        if (receipt != null) {
+        if (receipt != null && !receipt.scanning) {
             ReceiptCard(
                 receipt,
                 ui.today,

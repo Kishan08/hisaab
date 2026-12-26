@@ -529,6 +529,9 @@ PennyWise was used as a reference for behaviour only. The rules, word lists and 
   `ReceiptParserTest` and `OcrEngineTest` cover the same rules with made-up text and always run.
 - Photos taken sideways or upside down are turned before reading, and `PageTilt` follows a slope that changes down the page.
 - "Paid via Card" doesn't say debit or credit, so the user is asked to choose.
+- **Scan animation** (`ReceiptScanView`): the add screen shows the image while it's read. A line sweeps over it until the text
+  is located, then each line of text is outlined and fills in as it's read, from `ReceiptProgress`, so it shows real progress.
+  Boxes are mapped back to the photo as taken. It then fades to the filled-in form. With system animations off there is no sweep.
 - **Privacy**: camera photos are deleted once read (leftovers over an hour old at the next start), other images are never copied, and the
   preview lives in memory only. No receipt text is stored or logged.
 - **Size**: the APK grew from 24.9 MB to 52.9 MB, with native libraries now compressed. ONNX Runtime stays at 1.22.0:

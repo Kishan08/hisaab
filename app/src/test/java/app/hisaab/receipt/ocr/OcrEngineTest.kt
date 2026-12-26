@@ -48,6 +48,25 @@ class OcrEngineTest {
         }
     }
 
+    @Test fun `progress places the lines on the photo as it was taken`() {
+        val bill = javaClass.getResourceAsStream("/receipts/bill-photo.jpg")!!.use(::readImage)
+        fun progress(image: RgbImage) = mutableListOf<Pair<List<TextBox>, Int>>().also { all -> engine.read(image, onProgress = { boxes, read -> all += boxes to read }) }
+        fun TextBox.isOn(others: List<TextBox>) = others.any { kotlin.math.hypot(it.centreX - centreX, it.centreY - centreY) < 12 }
+
+        val upright = progress(bill)
+        val lines = upright.first().first
+        assertEquals((0..lines.size).toList(), upright.map { it.second })
+
+        // Turning the photo a quarter clockwise moves (x, y) to (height - y, x).
+        val sideways = progress(bill.turned()).first().first
+        val expected = lines.map { it.copy(centreX = bill.height - it.centreY, centreY = it.centreX) }
+        assertTrue(sideways.count { it.isOn(expected) } > sideways.size * 0.8)
+        assertTrue("they stand on end", sideways.filter { it.width > it.height * 3 }.all { kotlin.math.abs(it.sin) > 0.9f })
+
+        val flipped = progress(bill.flipped()).first().first
+        assertTrue(flipped.count { it.isOn(lines.map { l -> l.flipped(bill.width, bill.height) }) } > flipped.size * 0.8)
+    }
+
     @Test fun `blank image has no text`() {
         assertTrue(engine.read(RgbImage(300, 200, IntArray(60_000) { 0xFFFFFF })).isEmpty())
     }

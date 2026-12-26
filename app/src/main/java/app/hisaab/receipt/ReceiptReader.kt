@@ -15,6 +15,7 @@ import app.hisaab.domain.receipt.ReceiptParser
 import app.hisaab.receipt.ocr.OcrEngine
 import app.hisaab.receipt.ocr.characterList
 import app.hisaab.receipt.ocr.RgbImage
+import app.hisaab.receipt.ocr.TextBox
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -40,9 +41,12 @@ import kotlin.math.sqrt
 /** [preview] is a small copy to check the details against. It lives in memory only. */
 class ScannedReceipt(val draft: ReceiptDraft, val preview: Bitmap?)
 
+/** How far a scan has got. [lines] are the lines of text found, placed on [preview]; the first [read] of them have been read. */
+class ReceiptProgress(val preview: Bitmap, val lines: List<TextBox> = emptyList(), val read: Int = 0)
+
 fun interface ReceiptReader {
-    /** Null when the image can't be opened or read. */
-    suspend fun read(image: Uri): ScannedReceipt?
+    /** Null when the image can't be opened or read. [onProgress] is called from a background thread. */
+    suspend fun read(image: Uri, onProgress: (ReceiptProgress) -> Unit): ScannedReceipt?
 }
 
 /** Reads receipts on the device. Neither the image nor its text is kept or logged. */
@@ -56,9 +60,9 @@ class OnDeviceReceiptReader @Inject constructor(
     /** One at a time: each scan needs a lot of memory. */
     private val turn = Mutex()
 
-    override suspend fun read(image: Uri): ScannedReceipt? = withContext(Dispatchers.Default) {
+    override suspend fun read(image: Uri, onProgress: (ReceiptProgress) -> Unit): ScannedReceipt? = withContext(Dispatchers.Default) {
         try {
-            turn.withLock { scan(image) { ensureActive() } }
+            turn.withLock { scan(image, { ensureActive() }, onProgress) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -72,7 +76,7 @@ class OnDeviceReceiptReader @Inject constructor(
         }
     }
 
-    private fun scan(uri: Uri, checkActive: () -> Unit): ScannedReceipt {
+    private fun scan(uri: Uri, checkActive: () -> Unit, onProgress: (ReceiptProgress) -> Unit): ScannedReceipt {
         val bitmap = decode(uri)
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
@@ -81,7 +85,14 @@ class OnDeviceReceiptReader @Inject constructor(
         val preview = Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true)
         if (preview !== bitmap) bitmap.recycle()
         checkActive()
-        val lines = engine().use { it.read(image, checkActive) }
+        onProgress(ReceiptProgress(preview))
+        var found = emptyList<TextBox>()
+        val lines = engine().use { engine ->
+            engine.read(image, checkActive) { boxes, read ->
+                if (read == 0) found = boxes.map { it.scaled(preview.width.toFloat() / image.width) }
+                onProgress(ReceiptProgress(preview, found, read))
+            }
+        }
         return ScannedReceipt(ReceiptParser.parse(lines, LocalDate.now(clock)), preview)
     }
 

@@ -21,6 +21,8 @@ import app.hisaab.data.repository.RoomTransactionRepository
 import app.hisaab.domain.receipt.ReceiptDraft
 import app.hisaab.domain.repository.InsertResult
 import app.hisaab.receipt.ReceiptPhotos
+import app.hisaab.receipt.ReceiptProgress
+import app.hisaab.receipt.ReceiptReader
 import app.hisaab.receipt.ScannedReceipt
 import app.hisaab.receipt.SharedReceipt
 import kotlinx.coroutines.CoroutineScope
@@ -76,13 +78,14 @@ class TransactionEditorViewModelTest : DbTest() {
     private val context: android.content.Context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext()
     private val image = android.net.Uri.parse("content://gallery/1")
     private var draft: ReceiptDraft? = null
+    private var reader = ReceiptReader { uri, _ -> draft?.takeIf { uri == image }?.let { ScannedReceipt(it, null) } }
 
     private fun vm(type: String = "EXPENSE", id: Long = 0, groupId: Long = 0, shared: Boolean = false): TransactionEditorViewModel {
         val photos = ReceiptPhotos(context)
         val vm = TransactionEditorViewModel(
             SavedStateHandle(mapOf("type" to type, "id" to id, "groupId" to groupId, "shared" to shared)),
             txns, RoomCategoryRepository(db, clock), accounts, rules, app.hisaab.data.repository.RoomTxnGroupRepository(db, clock), clock,
-            { uri -> draft?.takeIf { uri == image }?.let { ScannedReceipt(it, null) } },
+            reader,
             SharedReceipt(photos).apply { if (shared) offer(image) },
         )
         opened += vm
@@ -163,6 +166,47 @@ class TransactionEditorViewModelTest : DbTest() {
         assertEquals(Money(250_000), saved.amount)
         assertEquals("635812904417", saved.upiRef)
         assertEquals(TxnSource.MANUAL, saved.source)
+    }
+
+    @Test fun `a scan shows its progress, and stopping it leaves an empty form`() {
+        val preview = android.graphics.Bitmap.createBitmap(10, 10, android.graphics.Bitmap.Config.ARGB_8888)
+        val finish = kotlinx.coroutines.CompletableDeferred<Unit>()
+        lateinit var report: (ReceiptProgress) -> Unit
+        reader = ReceiptReader { _, onProgress ->
+            report = onProgress
+            onProgress(ReceiptProgress(preview))
+            onProgress(ReceiptProgress(preview, read = 3))
+            finish.await()
+            ScannedReceipt(paid, preview)
+        }
+        val vm = vm()
+        vm.scanReceipt(image)
+        waitFor { vm.editor.value.receipt?.progress?.read == 3 }
+        assertTrue(vm.editor.value.receipt!!.scanning)
+
+        vm.stopScan()
+        report(ReceiptProgress(preview, read = 4))
+        finish.complete(Unit)
+        vm.settle()
+        assertNull("late progress is ignored", vm.editor.value.receipt)
+        assertEquals("", vm.form().amountText)
+    }
+
+    @Test fun `a fast scan is still shown for a moment`() {
+        val vm = vm()
+        draft = paid
+        vm.scanReceipt(image)
+        main.scheduler.advanceTimeBy(700)
+        assertTrue(vm.editor.value.receipt!!.scanning)
+        waitFor { vm.editor.value.receipt?.scanning == false }
+        assertEquals("Swiggy", vm.form().merchant)
+    }
+
+    @Test fun `stopping too late keeps the receipt with the form it filled in`() {
+        val vm = vm().scan(paid)
+        vm.stopScan()
+        assertEquals(paid, vm.editor.value.receipt?.draft)
+        assertEquals("Swiggy", vm.form().merchant)
     }
 
     @Test fun `a receipt never replaces what the user typed, but a second scan replaces the first`() {

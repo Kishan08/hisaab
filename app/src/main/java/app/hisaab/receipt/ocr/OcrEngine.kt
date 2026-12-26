@@ -28,25 +28,32 @@ class OcrEngine(detector: ByteArray, recogniser: ByteArray, characters: List<Str
     /** Class 0 is "no character"; the space comes after the listed characters. */
     private val decoder = LineDecoder(listOf("") + characters + " ")
 
-    /** [checkActive] is called between lines and may throw to stop early. */
-    fun read(image: RgbImage, checkActive: () -> Unit = {}): List<OcrLine> {
+    /**
+     * [checkActive] is called between lines and may throw to stop early. [onProgress] gets the lines of text found, placed
+     * on [image] as it was given, and how many of them have been read.
+     */
+    fun read(image: RgbImage, checkActive: () -> Unit = {}, onProgress: (List<TextBox>, Int) -> Unit = { _, _ -> }): List<OcrLine> {
         val found = findText(image)
         // Lines of a photo taken sideways stand on end.
         val onEnd = found.count { it.height > it.width * 1.5f }
         if (onEnd >= MIN_LINES && onEnd > found.count { it.width > it.height * 1.5f }) {
             val turned = image.turned()
-            return read(turned, findText(turned), checkActive)
+            val foundTurned = findText(turned)
+            val shown = foundTurned.map { it.turnedBack(image.height) }
+            return read(turned, foundTurned, checkActive) { onProgress(shown, it) }
         }
-        return read(image, found, checkActive)
+        return read(image, found, checkActive) { onProgress(found, it) }
     }
 
-    private fun read(image: RgbImage, found: List<TextBox>, checkActive: () -> Unit): List<OcrLine> {
+    private fun read(image: RgbImage, found: List<TextBox>, checkActive: () -> Unit, onRead: (Int) -> Unit): List<OcrLine> {
+        onRead(0)
         val boxes = if (isUpsideDown(image, found)) found.map { it.flipped(image.width, image.height) } else found
         val upright = if (boxes === found) image else image.flipped()
         val page = PageTilt.of(boxes)
-        return boxes.mapNotNull { box ->
+        return boxes.mapIndexedNotNull { i, box ->
             checkActive()
             val (text, rupees) = recognise(upright, box, decoder::decode)
+            onRead(i + 1)
             if (text.isBlank()) null else line(box, text, rupees, page)
         }
     }

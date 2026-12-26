@@ -72,6 +72,11 @@ data class TextBox(val centreX: Float, val centreY: Float, val width: Float, val
     /** Where the box is once a page of this size is turned upside down. */
     fun flipped(width: Int, height: Int) = copy(centreX = width - centreX, centreY = height - centreY)
 
+    /** Where a box found on [RgbImage.turned] is on the original image, whose height is given. */
+    fun turnedBack(height: Int) = copy(centreX = centreY, centreY = height - centreX, cos = sin, sin = -cos)
+
+    fun scaled(by: Float) = copy(centreX = centreX * by, centreY = centreY * by, width = width * by, height = height * by)
+
     companion object {
         fun upright(width: Int, height: Int) = TextBox(width / 2f, height / 2f, width.toFloat(), height.toFloat(), 1f, 0f)
     }

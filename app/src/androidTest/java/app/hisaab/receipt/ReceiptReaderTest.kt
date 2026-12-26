@@ -36,7 +36,9 @@ class ReceiptReaderTest {
 
     private fun photo(bytes: ByteArray): Uri = photos.create().also { uri -> context.contentResolver.openOutputStream(uri)!!.use { it.write(bytes) } }
 
-    private fun read(uri: Uri) = runBlocking { reader.read(uri) }
+    private val progress = mutableListOf<ReceiptProgress>()
+
+    private fun read(uri: Uri) = runBlocking { reader.read(uri) { progress += it } }
 
     @Test fun readsAPaymentScreenAndDeletesThePhoto() {
         val started = System.nanoTime()
@@ -47,6 +49,9 @@ class ReceiptReaderTest {
         assertEquals("Sharma Kirana Store", scanned.draft.merchant)
         assertEquals(PaymentMethod.UPI, scanned.draft.paymentMethod)
         assertTrue(scanned.preview!!.width <= 900)
+        assertTrue("the image is shown before any text is found", progress.first().lines.isEmpty())
+        assertEquals(progress.last().lines.size, progress.last().read)
+        assertTrue(progress.last().lines.all { it.centreX < scanned.preview!!.width && it.centreY < scanned.preview!!.height })
         assertTrue(folder.listFiles().isNullOrEmpty())
     }
 

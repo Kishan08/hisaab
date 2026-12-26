@@ -33,6 +33,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import app.hisaab.domain.transactions.EntryHistory
 import app.hisaab.domain.transactions.Recorded
 import app.hisaab.domain.transactions.ScannedPayment
+import app.hisaab.receipt.ReceiptProgress
 import app.hisaab.receipt.ReceiptReader
 import app.hisaab.receipt.SharedReceipt
 import kotlinx.coroutines.Job
@@ -40,7 +41,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -72,6 +75,8 @@ data class EditorState(
 /** A scanned receipt shown beside the form it filled in. */
 data class ReceiptCheck(
     val scanning: Boolean = true,
+    /** Null until the image has been opened. */
+    val progress: ReceiptProgress? = null,
     val preview: Bitmap? = null,
     val draft: ReceiptDraft? = null,
     /** What is already recorded and looks like the same payment. */
@@ -91,6 +96,9 @@ data class EditorUiState(
 )
 
 private const val MAX_NOTES = 500
+
+/** A faster scan would only flash past. */
+private const val MIN_SCAN_MS = 800L
 
 @HiltViewModel
 class TransactionEditorViewModel @Inject constructor(
@@ -137,12 +145,12 @@ class TransactionEditorViewModel @Inject constructor(
     private var activeCategoryIds: Set<Long> = emptySet()
 
     val state: StateFlow<EditorUiState> = combine(
-        editor.asFlow(),
+        // Only what the lists depend on: a scan updates its progress for every line it reads.
+        editor.asFlow().map { it.form to it.original }.distinctUntilChanged(),
         categoryRepository.observeAll(),
         accountRepository.observeAll(includeArchived = true),
         groupRepository.observeAll(),
-    ) { e, allCategories, allAccounts, allGroups ->
-        val form = e.form
+    ) { (form, original), allCategories, allAccounts, allGroups ->
         val kind = form?.type?.requiredCategoryKind()
         EditorUiState(
             categories = if (kind == null) emptyList() else allCategories.filter {
@@ -150,7 +158,7 @@ class TransactionEditorViewModel @Inject constructor(
             },
             accounts = allAccounts.filter { !it.isArchived || it.id == form?.accountId || it.id == form?.toAccountId },
             // An archived group stays listed while it's the transaction's own, so switching away and back is possible.
-            groups = allGroups.filter { !it.isArchived || it.id == form?.groupId || it.id == e.original?.groupId || it.id == initialGroupId },
+            groups = allGroups.filter { !it.isArchived || it.id == form?.groupId || it.id == original?.groupId || it.id == initialGroupId },
             today = LocalDate.now(clock),
             frequentCategoryIds = form?.let { history.frequentCategories(it.type) }.orEmpty(),
         )
@@ -199,7 +207,9 @@ class TransactionEditorViewModel @Inject constructor(
         scanJob?.cancel()
         editor.update { it.copy(receipt = ReceiptCheck()) }
         scanJob = viewModelScope.launch {
-            val scanned = receipts.read(image)
+            val minimum = launch { delay(MIN_SCAN_MS) }
+            // Launched here, so updates arrive in order on the main thread and none follow a cancelled scan.
+            val scanned = receipts.read(image) { progress -> launch { editor.update { it.copy(receipt = ReceiptCheck(progress = progress)) } } }
             if (scanned == null || scanned.draft.isEmpty) {
                 editor.update {
                     it.copy(
@@ -209,10 +219,16 @@ class TransactionEditorViewModel @Inject constructor(
                 }
                 return@launch
             }
+            minimum.join()
             editor.update { it.copy(receipt = ReceiptCheck(scanning = false, preview = scanned.preview, draft = scanned.draft)) }
             fillFrom(scanned.draft)
             checkDuplicate()
         }
+    }
+
+    /** Does nothing once the form is filled in: the button can still be tapped while the scan fades out. */
+    fun stopScan() {
+        if (editor.value.receipt?.scanning == true) closeReceipt()
     }
 
     fun closeReceipt() {
