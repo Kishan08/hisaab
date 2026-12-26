@@ -1,0 +1,4 @@
+• Watch your receipt being scanned: each line of text is marked as it's read
+• The details then open for you to check before saving
+• Stop a scan at any time and enter the expense by hand
+• Clearer labels under the graph on Home

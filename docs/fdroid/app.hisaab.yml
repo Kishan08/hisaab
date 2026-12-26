@@ -50,11 +50,20 @@ Builds:
     scanignore:
       - app/src/main/assets/ocr
 
+  - versionName: 0.7.0
+    versionCode: 9
+    commit: v0.7.0
+    subdir: app
+    gradle:
+      - yes
+    scanignore:
+      - app/src/main/assets/ocr
+
 # Reproducible builds: F-Droid publishes the developer-signed APK if its own build matches.
 AllowedAPKSigningKeys: c4098aa258340a9776a786d1c226e2310d6b506c02d153cd1447723877fd4d25
 Binaries: https://github.com/Kishan08/hisaab/releases/download/v%v/hisaab-release.apk
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.6.0
-CurrentVersionCode: 8
+CurrentVersion: 0.7.0
+CurrentVersionCode: 9
