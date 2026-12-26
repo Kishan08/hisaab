@@ -11,7 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -113,7 +113,7 @@ fun PasteSmsScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, viewModel: Paste
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            OutlinedTextField(
+            HisaabTextField(
                 value = s.body,
                 onValueChange = viewModel::setBody,
                 label = { Text("Message text") },
@@ -121,7 +121,7 @@ fun PasteSmsScreen(onBack: () -> Unit, onSaved: (Long) -> Unit, viewModel: Paste
                 minLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            HisaabTextField(
                 value = s.sender,
                 onValueChange = viewModel::setSender,
                 label = { Text("Sender (optional)") },

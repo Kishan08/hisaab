@@ -21,7 +21,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -75,7 +75,7 @@ fun PickerSheet(
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             action()
         }
-        OutlinedTextField(
+        HisaabTextField(
             value = query,
             onValueChange = { query = it },
             placeholder = { Text("Search") },

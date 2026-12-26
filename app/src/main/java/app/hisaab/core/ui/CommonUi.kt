@@ -1,5 +1,7 @@
 package app.hisaab.core.ui
 
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -122,8 +124,14 @@ fun HisaabTopBar(
     navLabel: String = "Back",
 ) {
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(navIcon, contentDescription = navLabel) } },
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).semantics { heading() }) },
+        navigationIcon = {
+            FilledIconButton(
+                onClick = onBack,
+                modifier = Modifier.padding(start = 12.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface),
+            ) { Icon(navIcon, contentDescription = navLabel) }
+        },
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
     )

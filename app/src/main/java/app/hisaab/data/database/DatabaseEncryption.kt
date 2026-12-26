@@ -21,7 +21,7 @@ import javax.crypto.spec.GCMParameterSpec
  * the app's files alone can't open the database.
  *
  * The Keystore key doesn't require the screen to be unlocked: SMS and reminders need the database in the background.
- * Uninstalling deletes the Keystore entry, so the user-made backups in Settings are the only way to move data.
+ * Uninstalling deletes the Keystore entry, so the user-made backups are the only way to move data.
  */
 class DatabaseKeyStore(private val context: Context) {
     private val file: File get() = File(context.noBackupFilesDir, KEY_FILE)

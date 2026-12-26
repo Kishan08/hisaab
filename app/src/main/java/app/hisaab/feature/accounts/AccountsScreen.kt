@@ -28,9 +28,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.hisaab.core.designsystem.component.AddFab
+import app.hisaab.core.designsystem.component.CardSlice
 import app.hisaab.core.designsystem.component.EmptyState
+import app.hisaab.core.designsystem.component.FigureText
+import app.hisaab.core.designsystem.component.HeroTile
 import app.hisaab.core.designsystem.component.HisaabTile
 import app.hisaab.core.designsystem.component.IconBadge
+import app.hisaab.core.designsystem.component.cardItems
 import app.hisaab.core.designsystem.theme.AmountLarge
 import app.hisaab.core.designsystem.theme.HisaabThemeExt
 import app.hisaab.core.model.Account
@@ -44,11 +49,11 @@ import app.hisaab.core.ui.label
 import app.hisaab.core.ui.tonePair
 import app.hisaab.domain.repository.AccountRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import javax.inject.Inject
 
 data class AccountWithBalance(val account: Account, val balance: Money)
 
@@ -80,11 +85,7 @@ fun AccountsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: Accoun
         contentWindowInsets = WindowInsets(0),
         topBar = { HisaabTopBar("Accounts", onBack) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onEdit(0) },
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("New account") },
-            )
+            AddFab("New account", onClick = { onEdit(0) })
         },
     ) { padding ->
         if (ui.loading) return@Scaffold
@@ -99,20 +100,19 @@ fun AccountsScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: Accoun
         }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             item {
-                HisaabTile(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Total across accounts", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(MoneyFormat.format(ui.total), style = AmountLarge, color = if (ui.total.isNegative) HisaabThemeExt.colors.expense else MaterialTheme.colorScheme.onSurface)
+                HeroTile(Modifier.padding(16.dp)) {
+                    Text("Total across accounts", style = MaterialTheme.typography.labelLarge)
+                    FigureText(MoneyFormat.format(ui.total), AmountLarge)
                     Text(
                         "Opening balances plus confirmed transactions. Credit card dues count as negative.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            items(ui.active, key = { it.account.id }) { AccountRow(it, onClick = { onEdit(it.account.id) }) }
+            cardItems(ui.active, key = { it.account.id }) { AccountRow(it, onClick = { onEdit(it.account.id) }) }
             if (ui.archived.isNotEmpty()) {
                 item { SectionLabel("Archived", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)) }
-                items(ui.archived, key = { it.account.id }) { AccountRow(it, onClick = { onEdit(it.account.id) }) }
+                cardItems(ui.archived, key = { it.account.id }) { AccountRow(it, onClick = { onEdit(it.account.id) }) }
             }
         }
     }

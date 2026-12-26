@@ -281,7 +281,7 @@ object BackupCodec {
     }.getOrDefault(false)
 
     /** UTF-8 text without the byte-order mark some editors add when re-saving a file. */
-    private fun text(bytes: ByteArray) = bytes.toString(Charsets.UTF_8).removePrefix("﻿")
+    private fun text(bytes: ByteArray) = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
 
     /** Reads and validates a backup file. Throws [BackupException], [PasswordRequiredException] or [WrongPasswordException]. */
     fun decode(bytes: ByteArray, password: CharArray?): Backup {

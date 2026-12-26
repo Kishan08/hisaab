@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Financial data never leaves the device via Android cloud backup or device transfer.
-     Users back up explicitly from Settings > Backup & restore. -->
+     Users back up explicitly from More > Backup. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

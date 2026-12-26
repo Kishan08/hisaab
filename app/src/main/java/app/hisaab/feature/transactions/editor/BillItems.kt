@@ -14,7 +14,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -178,13 +178,13 @@ private fun LineDialog(
         title = { Text(if (line == null) "Add item" else "Change item") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
+                HisaabTextField(
                     value = name,
                     onValueChange = { name = it.take(80) },
                     label = { Text("Item") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
-                OutlinedTextField(
+                HisaabTextField(
                     value = amount,
                     onValueChange = { v -> amount = v.filter { it.isDigit() || it in ".,-" }.take(18) },
                     label = { Text("Amount") },

@@ -25,7 +25,7 @@ private val sections = listOf(
     ),
     "SMS" to listOf(
         "With your permission, Hisaab reads bank SMS to find transactions. It can't send, change or delete messages.",
-        "The text of bank messages is kept in the encrypted database: ones that became transactions and ones Hisaab couldn't read. You can view, export or delete it in Settings › SMS detection › Bank messages.",
+        "The text of bank messages is kept in the encrypted database: ones that became transactions and ones Hisaab couldn't read. You can view, export or delete it in More › Bank SMS › Bank messages.",
         "OTPs, offers and messages from personal numbers are never kept. Message text is never logged, and goes into a backup only if the backup has a password.",
         "Only the last 4 digits of account and card numbers are kept.",
     ),

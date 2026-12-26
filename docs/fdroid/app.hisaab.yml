@@ -39,6 +39,13 @@ Builds:
     subdir: app
     gradle:
       - yes
+
+  - versionName: 0.6.0
+    versionCode: 8
+    commit: v0.6.0
+    subdir: app
+    gradle:
+      - yes
     # PP-OCRv5 text recognition models (Apache-2.0), from huggingface.co/PaddlePaddle; see section 12.11 of the plan.
     scanignore:
       - app/src/main/assets/ocr
@@ -49,5 +56,5 @@ Binaries: https://github.com/Kishan08/hisaab/releases/download/v%v/hisaab-releas
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.5.0
-CurrentVersionCode: 7
+CurrentVersion: 0.6.0
+CurrentVersionCode: 8

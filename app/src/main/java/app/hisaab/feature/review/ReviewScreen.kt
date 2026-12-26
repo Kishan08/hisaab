@@ -1,5 +1,6 @@
 package app.hisaab.feature.review
 
+import app.hisaab.core.designsystem.component.CardSlice
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -124,7 +125,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: ReviewVi
                 )
             }
             items(ui.items, key = { it.id }) { t ->
-                Column {
+                CardSlice(first = true, last = true, modifier = Modifier.padding(bottom = 10.dp)) {
                     TransactionRow(
                         t,
                         ui.lookups,
@@ -145,7 +146,6 @@ fun ReviewScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: ReviewVi
                             OutlinedButton(onClick = { viewModel.ignore(t.id) }) { Text("Ignore") }
                         }
                     }
-                    HorizontalDivider(Modifier.padding(start = 70.dp))
                 }
             }
         }

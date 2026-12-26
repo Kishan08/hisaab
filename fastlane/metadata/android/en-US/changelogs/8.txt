@@ -1,0 +1,7 @@
+• A new look on every page, in light and dark
+• Floating bar with Home, Activity, Scan and More; + opens a new expense straight away
+• Insights is now under More, with the rest of the app's pages
+• Home shows your running total against last month, and recurring entries due soon
+• Daily spending is now a calendar: darker days cost more, tap one for its total
+• Fill a new entry from a pasted bank SMS
+• Large text: amounts are never cut off

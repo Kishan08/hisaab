@@ -1,5 +1,10 @@
 package app.hisaab.feature.scan
 
+import app.hisaab.core.designsystem.component.HeroTile
+import app.hisaab.navigation.floatingBarSpace
+import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -63,14 +68,19 @@ fun ScanScreen(viewModel: ScanViewModel = hiltViewModel()) {
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(viewModel::scan) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = floatingBarSpace)) {
         ScreenTitle("Scan", modifier = Modifier.padding(top = 8.dp))
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                "Scan a bill or a payment screenshot. Hisaab fills in the amount, date, shop and items for you to check before saving.",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            HeroTile {
+                Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Icon(Icons.Outlined.DocumentScanner, contentDescription = null, Modifier.size(72.dp))
+                    Text(
+                        "Scan a bill or a payment screenshot. Hisaab fills in the amount, date, shop and items for you to check before saving.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
             Button(
                 onClick = {
                     val uri = viewModel.newPhoto()
@@ -82,7 +92,7 @@ fun ScanScreen(viewModel: ScanViewModel = hiltViewModel()) {
                         noCamera = true
                     }
                 },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 shape = MaterialTheme.shapes.large,
             ) {
                 Icon(Icons.Outlined.PhotoCamera, contentDescription = null, Modifier.size(28.dp))
@@ -91,7 +101,7 @@ fun ScanScreen(viewModel: ScanViewModel = hiltViewModel()) {
             }
             FilledTonalButton(
                 onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 shape = MaterialTheme.shapes.large,
             ) {
                 Icon(Icons.Outlined.Image, contentDescription = null, Modifier.size(28.dp))

@@ -1,5 +1,6 @@
 package app.hisaab.feature.transactions.editor
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -25,22 +25,21 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.rounded.Close
-import java.time.LocalDate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -69,6 +68,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hisaab.core.designsystem.component.ActionChip
+import app.hisaab.core.designsystem.component.HisaabChip
+import app.hisaab.core.designsystem.component.HisaabTextField
+import app.hisaab.core.designsystem.component.SegmentedChoice
 import app.hisaab.core.designsystem.theme.AmountLarge
 import app.hisaab.core.model.Account
 import app.hisaab.core.model.Category
@@ -91,9 +94,10 @@ import app.hisaab.core.ui.tonePair
 import app.hisaab.domain.transactions.Recorded
 import app.hisaab.feature.groups.GroupPicker
 import app.hisaab.feature.groups.NewGroupDialog
+import java.time.LocalDate
 
 @Composable
-fun TransactionEditorScreen(onDone: () -> Unit, viewModel: TransactionEditorViewModel = hiltViewModel()) {
+fun TransactionEditorScreen(onDone: () -> Unit, onPasteSms: () -> Unit, viewModel: TransactionEditorViewModel = hiltViewModel()) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
     val e = viewModel.editor.value
     val snackbar = remember { SnackbarHostState() }
@@ -118,7 +122,10 @@ fun TransactionEditorScreen(onDone: () -> Unit, viewModel: TransactionEditorView
                 navIcon = Icons.Rounded.Close,
                 navLabel = "Discard",
                 actions = {
-                    TextButton(onClick = viewModel::save, enabled = form != null && !e.saving) { Text("Save") }
+                    if (form != null && !e.isEdit && e.receipt == null) {
+                        IconButton(onClick = onPasteSms) { Icon(Icons.Outlined.Sms, contentDescription = "Fill from a bank SMS") }
+                    }
+                    Button(onClick = viewModel::save, enabled = form != null && !e.saving, modifier = Modifier.padding(end = 12.dp)) { Text("Save") }
                 },
             )
         },
@@ -211,22 +218,7 @@ private fun EditorContent(
     ) {
         // Excluded (failed/reversed, SMS only) isn't offered as a choice, but an excluded row stays editable.
         val types = if (form.type in EditableTypes) EditableTypes else EditableTypes + form.type
-        // With large text, four labels don't fit on one row, so they go two per row.
-        val rows = if (LocalDensity.current.fontScale > 1.3f) types.chunked(2) else listOf(types)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            rows.forEach { row ->
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    row.forEachIndexed { i, type ->
-                        SegmentedButton(
-                            selected = form.type == type,
-                            onClick = { viewModel.setType(type) },
-                            shape = SegmentedButtonDefaults.itemShape(i, row.size),
-                            icon = {},
-                        ) { Text(type.label, maxLines = 1) }
-                    }
-                }
-            }
-        }
+        SegmentedChoice(types, form.type, { it.label }, viewModel::setType, Modifier.fillMaxWidth(), fill = true)
 
         val receipt = e.receipt
         if (receipt != null) {
@@ -239,7 +231,7 @@ private fun EditorContent(
             )
         }
 
-        OutlinedTextField(
+        HisaabTextField(
             value = form.amountText,
             onValueChange = viewModel::setAmount,
             label = { Text("Amount") },
@@ -276,7 +268,7 @@ private fun EditorContent(
             AccountDropdown("To account", ui.accounts, form.toAccountId, allowNone = false, error = errors[FormField.TO_ACCOUNT], onSelect = viewModel::setToAccount)
             if (ui.accounts.size < 2) {
                 Text(
-                    "Add at least two accounts in Settings › Accounts to record transfers.",
+                    "Add at least two accounts in More › Accounts to record transfers.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -294,7 +286,7 @@ private fun EditorContent(
                 SectionLabel("Payment method")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PaymentMethod.entries.forEach { m ->
-                        FilterChip(selected = form.paymentMethod == m, onClick = { viewModel.setPaymentMethod(m) }, label = { Text(m.label) })
+                        HisaabChip(selected = form.paymentMethod == m, onClick = { viewModel.setPaymentMethod(m) }, label = { Text(m.label) })
                     }
                 }
             }
@@ -310,12 +302,12 @@ private fun EditorContent(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("When")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(
+                ActionChip(
                     onClick = { pickDate = true },
                     label = { Text(Dates.day(form.date, ui.today)) },
                     leadingIcon = { Icon(Icons.Outlined.CalendarToday, contentDescription = null, Modifier.size(18.dp)) },
                 )
-                AssistChip(
+                ActionChip(
                     onClick = { pickTime = true },
                     label = { Text(Dates.time(form.time)) },
                     leadingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null, Modifier.size(18.dp)) },
@@ -342,7 +334,7 @@ private fun EditorContent(
             }
         }
 
-        OutlinedTextField(
+        HisaabTextField(
             value = form.notes,
             onValueChange = viewModel::setNotes,
             label = { Text("Notes (optional)") },
@@ -382,7 +374,7 @@ private fun MerchantField(form: TransactionForm, suggestions: List<String>, onCh
     val income = form.type == TxnType.INCOME
     var focused by remember { mutableStateOf(false) }
     Column {
-        OutlinedTextField(
+        HisaabTextField(
             value = form.merchant,
             onValueChange = onChange,
             label = { Text(if (income) "From (optional)" else "Paid to (optional)") },
@@ -433,7 +425,7 @@ internal fun CategoryPicker(
             quickCategories(categories, frequentIds, selectedId).forEach { c ->
                 CategoryChip(c, selected = c.id == selectedId, onClick = { onSelect(c.id) })
             }
-            AssistChip(
+            ActionChip(
                 onClick = { showAll = true },
                 label = { Text("All categories") },
                 leadingIcon = { Icon(Icons.Outlined.GridView, contentDescription = null, modifier = Modifier.size(18.dp)) },
@@ -474,11 +466,11 @@ internal fun categorySections(categories: List<Category>): List<PickerSection> {
 @Composable
 private fun CategoryChip(c: Category, selected: Boolean, onClick: () -> Unit) {
     val tone = tonePair(c.color)
-    FilterChip(
+    HisaabChip(
         selected = selected,
         onClick = onClick,
         label = { Text(c.name) },
-        leadingIcon = { Icon(AppIcons.forKey(c.icon), contentDescription = null, tint = tone.content, modifier = Modifier.size(18.dp)) },
+        leadingIcon = { Icon(AppIcons.forKey(c.icon), contentDescription = null, tint = if (selected) LocalContentColor.current else tone.content, modifier = Modifier.size(18.dp)) },
     )
 }
 
@@ -495,7 +487,7 @@ internal fun AccountDropdown(
     var expanded by remember { mutableStateOf(false) }
     val selected = accounts.firstOrNull { it.id == selectedId }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-        OutlinedTextField(
+        HisaabTextField(
             value = selected?.let(::accountLabel) ?: if (allowNone) "None" else "",
             onValueChange = {},
             readOnly = true,
@@ -515,7 +507,7 @@ internal fun AccountDropdown(
                 )
             }
             if (accounts.isEmpty()) {
-                DropdownMenuItem(text = { Text("No accounts yet. Add one in Settings") }, onClick = { expanded = false }, enabled = false)
+                DropdownMenuItem(text = { Text("No accounts yet. Add one in More › Accounts") }, onClick = { expanded = false }, enabled = false)
             }
         }
     }

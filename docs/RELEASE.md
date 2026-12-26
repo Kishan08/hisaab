@@ -80,7 +80,7 @@ Known caveats:
 ## 4. F-Droid
 
 - **Store listing:** `fastlane/metadata/android/en-US/` has the title, short and full descriptions,
-  `changelogs/2.txt` (matching versionCode 2), the 512 px icon, and 4 phone screenshots of sample data.
+  `changelogs/2.txt` (matching versionCode 2), the 512 px icon, a feature graphic and 8 phone screenshots of sample data.
 - **Build recipe draft:** `docs/fdroid/app.hisaab.yml` (GPL-3.0-or-later, github.com/Kishan08/hisaab). Submit it to
   `fdroiddata`.
 - **Anti-features:** none expected. There's no network, no tracking and no non-free dependencies.

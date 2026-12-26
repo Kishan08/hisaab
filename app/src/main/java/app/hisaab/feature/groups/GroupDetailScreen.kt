@@ -1,5 +1,9 @@
 package app.hisaab.feature.groups
 
+import app.hisaab.core.designsystem.component.AddFab
+import app.hisaab.core.designsystem.component.cardItems
+import app.hisaab.core.designsystem.component.CardSlice
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +19,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
+import app.hisaab.core.designsystem.component.HisaabChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -142,11 +146,7 @@ fun GroupDetailScreen(
         },
         floatingActionButton = {
             if (group != null && !group.isArchived) {
-                ExtendedFloatingActionButton(
-                    onClick = { onAdd(group.id) },
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text("Add to this group") },
-                )
+                AddFab("Add to this group", onClick = { onAdd(group.id) })
             }
         },
     ) { padding ->
@@ -162,8 +162,8 @@ fun GroupDetailScreen(
                     val month = ui.month
                     if (month != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = ui.monthOnly, onClick = { viewModel.setMonthOnly(true) }, label = { Text(Dates.month(month)) })
-                            FilterChip(selected = !ui.monthOnly, onClick = { viewModel.setMonthOnly(false) }, label = { Text("Whole group") })
+                            HisaabChip(selected = ui.monthOnly, onClick = { viewModel.setMonthOnly(true) }, label = { Text(Dates.month(month)) })
+                            HisaabChip(selected = !ui.monthOnly, onClick = { viewModel.setMonthOnly(false) }, label = { Text("Whole group") })
                         }
                     }
                     SummaryTile(group, s)
@@ -183,7 +183,7 @@ fun GroupDetailScreen(
                     )
                 }
             }
-            items(ui.items, key = { it.id }) { t ->
+            cardItems(ui.items, key = { it.id }) { t ->
                 TransactionRow(
                     t, ui.lookups, onClick = { onOpenTransaction(t.id) },
                     trailingCaption = Dates.day(t.occurredAt.atZone(t.zoneId).toLocalDate(), ui.today),
@@ -195,14 +195,14 @@ fun GroupDetailScreen(
 
 @Composable
 private fun SummaryTile(group: TxnGroup, s: GroupSummary) {
-    HisaabTile(Modifier.fillMaxWidth()) {
+    HeroTile {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GroupBadge(group, size = 44)
             Column(Modifier.weight(1f)) {
                 Text(group.name + if (group.isArchived) " (archived)" else "", style = MaterialTheme.typography.titleMedium)
                 val span = listOfNotNull(s.firstDate, s.lastDate).distinct().joinToString(" – ") { Dates.day(it, LocalDate.MIN) }
                 if (span.isNotEmpty()) {
-                    Text(span, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(span, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -227,7 +227,6 @@ private fun SummaryTile(group: TxnGroup, s: GroupSummary) {
             Text(
                 "${countText(s.unconfirmedCount)} still need confirming and aren't in these totals.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

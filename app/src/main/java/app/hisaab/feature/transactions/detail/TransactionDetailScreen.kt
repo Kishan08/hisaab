@@ -28,23 +28,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.hisaab.core.designsystem.component.FigureText
 import app.hisaab.core.designsystem.component.HisaabTile
 import app.hisaab.core.designsystem.theme.AmountLarge
 import app.hisaab.core.designsystem.theme.HisaabThemeExt
 import app.hisaab.core.model.Money
 import app.hisaab.core.model.MoneyFormat
 import app.hisaab.core.model.Transaction
-import app.hisaab.core.model.sum
-import app.hisaab.feature.transactions.editor.title
 import app.hisaab.core.model.TxnSource
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
+import app.hisaab.core.model.sum
 import app.hisaab.core.ui.CategoryBadge
 import app.hisaab.core.ui.ConfirmDialog
 import app.hisaab.core.ui.Dates
@@ -57,7 +59,11 @@ import app.hisaab.core.ui.signedAmount
 import app.hisaab.domain.repository.AccountRepository
 import app.hisaab.domain.repository.CategoryRepository
 import app.hisaab.domain.repository.TransactionRepository
+import app.hisaab.feature.transactions.editor.title
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -66,9 +72,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalDate
-import javax.inject.Inject
 
 data class DetailUiState(
     val loading: Boolean = true,
@@ -226,20 +229,18 @@ private fun DetailContent(
         }
 
         HisaabTile(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                CategoryBadge(lookups.category(t.categoryId), t.type, size = 52)
-                Column(Modifier.weight(1f)) {
-                    Text(lookups.title(t), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${Dates.day(local.toLocalDate(), ui.today)}, ${Dates.time(local.toLocalTime())}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                CategoryBadge(lookups.category(t.categoryId), t.type, size = 64)
+                Text(lookups.title(t), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                val amount = signedAmount(t.type, t.amount, t.currency, muted = t.status == TxnStatus.IGNORED)
+                FigureText(amount.text, AmountLarge.copy(fontSize = 40.sp, lineHeight = 48.sp), color = amount.color)
+                Text(
+                    "${Dates.day(local.toLocalDate(), ui.today)}, ${Dates.time(local.toLocalTime())}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            val amount = signedAmount(t.type, t.amount, t.currency, muted = t.status == TxnStatus.IGNORED)
-            Text(amount.text, style = AmountLarge, color = amount.color, modifier = Modifier.padding(top = 14.dp))
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val sourceTone = when (t.source) {
                     TxnSource.SMS -> c.tone(app.hisaab.core.designsystem.theme.CategoryTone.BLUE)
                     TxnSource.RECURRING -> c.tone(app.hisaab.core.designsystem.theme.CategoryTone.GREEN)

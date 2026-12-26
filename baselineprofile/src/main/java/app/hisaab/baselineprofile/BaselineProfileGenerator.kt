@@ -26,13 +26,20 @@ class BaselineProfileGenerator {
         listOf("Get started", "Continue", "Use without SMS", "Not now", "Go to Hisaab").forEach { label ->
             device.wait(Until.findObject(By.text(label)), 2_000)?.click()
         }
-        device.wait(Until.hasObject(By.text("Insights")), 5_000)
+        device.wait(Until.hasObject(By.text("Activity")), 5_000)
 
-        listOf("Transactions", "Insights", "Settings", "Home").forEach { tab ->
+        listOf("Activity", "Scan", "Home").forEach { tab ->
             device.findObject(By.text(tab))?.click()
             device.waitForIdle()
         }
-        device.findObject(By.text("Add"))?.click()
+        listOf("Insights", "Settings").forEach { page ->
+            device.findObject(By.text("More"))?.click()
+            device.wait(Until.findObject(By.text(page)), 2_000)?.click()
+            device.waitForIdle()
+            device.pressBack()
+            device.waitForIdle()
+        }
+        device.findObject(By.desc("Add transaction"))?.click()
         device.waitForIdle()
         device.pressBack()
         device.waitForIdle()

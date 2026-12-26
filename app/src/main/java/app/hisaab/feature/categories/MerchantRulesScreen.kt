@@ -1,5 +1,11 @@
 package app.hisaab.feature.categories
 
+import app.hisaab.core.designsystem.component.SegmentedChoice
+import app.hisaab.core.designsystem.component.IconBadge
+import app.hisaab.core.designsystem.component.AddFab
+import app.hisaab.core.designsystem.component.cardItems
+import app.hisaab.core.designsystem.component.CardSlice
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -142,11 +148,7 @@ fun MerchantRulesScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = { HisaabTopBar("Merchant rules", onBack) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onEdit(0) },
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("Add rule") },
-            )
+            AddFab("Add rule", onClick = { onEdit(0) })
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -158,7 +160,7 @@ fun MerchantRulesScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
+                    HisaabTextField(
                         value = ui.query,
                         onValueChange = viewModel::setQuery,
                         label = { Text("Search merchant or category") },
@@ -179,7 +181,7 @@ fun MerchantRulesScreen(
                     Icon(if (builtInOpen) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
                 }
             }
-            if (builtInOpen) items(ui.builtIn, key = { it.id }) { RuleRow(it, ui.categories[it.categoryId], onEdit) }
+            if (builtInOpen) cardItems(ui.builtIn, key = { it.id }) { RuleRow(it, ui.categories[it.categoryId], onEdit) }
         }
     }
 }
@@ -198,22 +200,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             Text(empty, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp))
         }
     }
-    items(rules, key = { it.id }) { RuleRow(it, ui.categories[it.categoryId], onEdit) }
+    cardItems(rules, key = { it.id }) { RuleRow(it, ui.categories[it.categoryId], onEdit) }
 }
 
 @Composable
 private fun RuleRow(rule: MerchantRule, category: Category?, onEdit: (Long) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = "Edit rule") { onEdit(rule.id) }
-            .heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(
-            AppIcons.forKey(category?.icon ?: "category"),
-            contentDescription = null,
-            tint = category?.let { tonePair(it.color).content } ?: MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        val tone = tonePair(category?.color)
+        IconBadge(AppIcons.forKey(category?.icon), tone.container, tone.content, size = 40)
         Column(Modifier.weight(1f)) {
             Text(
                 "Merchant ${rule.matchType.label} “${rule.pattern}”",
@@ -383,18 +382,15 @@ fun MerchantRuleEditorScreen(onDone: () -> Unit, viewModel: MerchantRuleEditorVi
                 )
             }
             SectionLabel("When the merchant name")
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val options = listOf(MatchType.CONTAINS, MatchType.EXACT, MatchType.PREFIX, MatchType.REGEX)
-                options.forEachIndexed { i, t ->
-                    SegmentedButton(
-                        selected = f.matchType == t,
-                        onClick = { viewModel.setMatchType(t) },
-                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                        label = { Text(when (t) { MatchType.CONTAINS -> "Contains"; MatchType.EXACT -> "Is"; MatchType.PREFIX -> "Starts"; MatchType.REGEX -> "Regex" }, maxLines = 1) },
-                    )
-                }
-            }
-            OutlinedTextField(
+            SegmentedChoice(
+                options = listOf(MatchType.CONTAINS, MatchType.EXACT, MatchType.PREFIX, MatchType.REGEX),
+                selected = f.matchType,
+                label = { t -> when (t) { MatchType.CONTAINS -> "Contains"; MatchType.EXACT -> "Is"; MatchType.PREFIX -> "Starts"; MatchType.REGEX -> "Regex" } },
+                onSelect = viewModel::setMatchType,
+                modifier = Modifier.fillMaxWidth(),
+                fill = true,
+            )
+            HisaabTextField(
                 value = f.pattern,
                 onValueChange = viewModel::setPattern,
                 label = { Text(if (f.matchType == MatchType.REGEX) "Regular expression" else "Merchant name or word") },
@@ -411,7 +407,7 @@ fun MerchantRuleEditorScreen(onDone: () -> Unit, viewModel: MerchantRuleEditorVi
             var expanded by remember { mutableStateOf(false) }
             val selected = categories.firstOrNull { it.id == f.categoryId }
             ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                OutlinedTextField(
+                HisaabTextField(
                     value = selected?.name ?: "",
                     onValueChange = {},
                     readOnly = true,
@@ -443,7 +439,7 @@ fun MerchantRuleEditorScreen(onDone: () -> Unit, viewModel: MerchantRuleEditorVi
                 }
             }
 
-            OutlinedTextField(
+            HisaabTextField(
                 value = f.displayName,
                 onValueChange = viewModel::setDisplayName,
                 label = { Text("Show as (optional)") },
@@ -453,7 +449,7 @@ fun MerchantRuleEditorScreen(onDone: () -> Unit, viewModel: MerchantRuleEditorVi
             )
 
             SectionLabel("Try it")
-            OutlinedTextField(
+            HisaabTextField(
                 value = e.tryName,
                 onValueChange = viewModel::setTryName,
                 label = { Text("A merchant name from a transaction") },

@@ -1,5 +1,9 @@
 package app.hisaab.feature.insights
 
+import app.hisaab.core.designsystem.component.HeroTile
+import app.hisaab.core.designsystem.component.SegmentedChoice
+import app.hisaab.core.ui.HisaabTopBar
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Description
@@ -52,6 +56,7 @@ import java.time.YearMonth
 
 @Composable
 fun InsightsScreen(
+    onBack: () -> Unit,
     onCategory: (id: Long, month: YearMonth) -> Unit,
     onMonth: (YearMonth) -> Unit,
     onReports: () -> Unit,
@@ -59,8 +64,10 @@ fun InsightsScreen(
     viewModel: InsightsViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 96.dp)) {
-        ScreenTitle("Insights", modifier = Modifier.padding(top = 8.dp))
+    Column(Modifier.fillMaxSize()) {
+        HisaabTopBar("Insights", onBack, actions = {
+            IconButton(onClick = onReports) { Icon(Icons.Outlined.Description, contentDescription = "Monthly reports") }
+        })
         if (ui.loading) return@Column
         if (!ui.hasData) {
             HisaabTile(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -73,10 +80,21 @@ fun InsightsScreen(
             return@Column
         }
         ChipRow(InsightsPeriod.entries, ui.controls.period, { it.label }, viewModel::setPeriod)
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             PeriodSummaryTile(ui)
-            ReportsTile(onReports)
             CategoryCard(ui) { onCategory(it, ui.range.to) }
+            DailyCalendarCard(ui.dailyMonth, ui.daily, ui.dailyAverage, ui.today) {
+                MonthSwitcher(
+                    ui.dailyMonth,
+                    canPrev = ui.firstMonth?.let { ui.dailyMonth.isAfter(it) } ?: false,
+                    canNext = ui.dailyMonth.isBefore(ui.currentMonth),
+                    onChange = viewModel::setDailyMonth,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
             MethodCard(ui)
             GroupCard(ui) { id -> onGroup(id, ui.range.to.takeIf { ui.range.size == 1 }) }
 
@@ -88,22 +106,6 @@ fun InsightsScreen(
             IncomeVsSpendingCard(ui)
             TrendCard(ui)
             ComparisonCard(ui)
-            DailyCard(ui, viewModel::setDailyMonth)
-        }
-    }
-}
-
-@Composable
-private fun ReportsTile(onClick: () -> Unit) {
-    val t = app.hisaab.core.designsystem.theme.HisaabThemeExt.colors.tone(app.hisaab.core.designsystem.theme.CategoryTone.VIOLET)
-    HisaabTile(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            app.hisaab.core.designsystem.component.IconBadge(Icons.Outlined.Description, t.container, t.content, size = 40)
-            Column(Modifier.weight(1f)) {
-                Text("Monthly reports", style = MaterialTheme.typography.titleMedium)
-                Text("A saved report for each month. Save as PDF or CSV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -117,8 +119,8 @@ private fun periodText(ui: InsightsUiState): String {
 @Composable
 private fun PeriodSummaryTile(ui: InsightsUiState) {
     val s = ui.summary ?: return
-    HisaabTile(Modifier.fillMaxWidth()) {
-        Text(periodText(ui), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    HeroTile {
+        Text(periodText(ui), style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(4.dp))
         StatRow(
             { Stat("Spent", money(s.netSpent), it) },
@@ -356,44 +358,6 @@ private fun ComparisonCard(ui: InsightsUiState) {
             selected = selected,
             onSelect = { selected = it },
             labelEvery = labelEvery(months.size),
-        )
-    }
-}
-
-@Composable
-private fun DailyCard(ui: InsightsUiState, onMonth: (YearMonth) -> Unit) {
-    var selected by rememberSaveable(ui.dailyMonth) { mutableStateOf<Int?>(null) }
-    val days = ui.daily
-    ChartCard(
-        "Daily spending",
-        subtitle = ui.dailyAverage?.let { "Average ${money(it)} a day" + if (ui.dailyMonth == ui.currentMonth) " so far" else "" },
-    ) {
-        MonthSwitcher(
-            ui.dailyMonth,
-            canPrev = ui.firstMonth?.let { ui.dailyMonth.isAfter(it) } ?: false,
-            canNext = ui.dailyMonth.isBefore(ui.currentMonth),
-            onChange = onMonth,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-        val sel = selected
-        ChartCaption(
-            if (sel != null && sel in days.indices) {
-                "${Dates.day(ui.dailyMonth.atDay(sel + 1), java.time.LocalDate.MIN)}: ${money(days[sel])}"
-            } else {
-                "Tap a day to see its total"
-            },
-        )
-        BarChart(
-            labels = days.indices.map { (it + 1).toString() },
-            values = days.map { listOf(it.minor) },
-            series = listOf(BarSeries("Spending", MaterialTheme.colorScheme.tertiary)),
-            description = "Daily spending in ${Dates.month(ui.dailyMonth)}: " +
-                days.withIndex().filter { it.value.isPositive }.joinToString { "day ${it.index + 1} ${money(it.value)}" },
-            selected = selected,
-            onSelect = { selected = it },
-            averageLine = ui.dailyAverage?.minor,
-            labelEvery = 5,
-            height = 150.dp,
         )
     }
 }

@@ -31,7 +31,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -52,14 +51,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hisaab.core.designsystem.component.HisaabTextField
 import app.hisaab.core.designsystem.component.IconBadge
 import app.hisaab.core.model.Category
 import app.hisaab.core.model.CategoryKind
 import app.hisaab.core.ui.AppIcons
 import app.hisaab.core.ui.ColourPicker
-import app.hisaab.core.ui.IconPicker
 import app.hisaab.core.ui.ConfirmDialog
 import app.hisaab.core.ui.HisaabTopBar
+import app.hisaab.core.ui.IconPicker
 import app.hisaab.core.ui.tonePair
 
 @Composable
@@ -125,7 +125,7 @@ private fun EditorBody(ui: CategoryEditorUiState, choices: CategoryChoices, view
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             IconBadge(AppIcons.forKey(form.icon), preview.container, preview.content, size = 56)
-            OutlinedTextField(
+            HisaabTextField(
                 value = form.name,
                 onValueChange = viewModel::setName,
                 label = { Text("Name") },
@@ -142,7 +142,7 @@ private fun EditorBody(ui: CategoryEditorUiState, choices: CategoryChoices, view
             var expanded by remember { mutableStateOf(false) }
             val parent = choices.parentChoices.firstOrNull { it.id == form.parentId }
             ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
-                OutlinedTextField(
+                HisaabTextField(
                     value = parent?.name ?: "None (top level)",
                     onValueChange = {},
                     readOnly = true,
@@ -171,7 +171,7 @@ private fun EditorBody(ui: CategoryEditorUiState, choices: CategoryChoices, view
 
         if (ui.kind == CategoryKind.EXPENSE && form.parentId == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 16.dp)) {
                     Text("Investment", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         "Money put aside, like a SIP or PPF. Not counted as spending, shown as invested. Its subcategories follow it.",

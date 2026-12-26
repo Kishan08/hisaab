@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -41,6 +40,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.hisaab.core.designsystem.component.HisaabTextField
 import app.hisaab.core.designsystem.component.HisaabTile
 import app.hisaab.core.designsystem.theme.HisaabThemeExt
 import app.hisaab.core.ui.HisaabTopBar
@@ -55,6 +55,9 @@ import app.hisaab.data.backup.TransactionCsv
 import app.hisaab.data.backup.WrongPasswordException
 import app.hisaab.schedule.MonthlyScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import java.util.Arrays
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,9 +65,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.util.Arrays
-import javax.inject.Inject
 
 /** A backup file that was read and checked, waiting for the user to confirm the restore. */
 data class PendingRestore(val backup: Backup)
@@ -209,7 +209,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                     Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(protect, role = Role.Switch, onValueChange = { protect = it }),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 16.dp)) {
                         Text("Protect with a password", style = MaterialTheme.typography.bodyLarge)
                         Text(
                             if (protect) "Encrypted with AES-256, and includes your stored bank SMS. If you forget the password, nobody can open the backup, so keep it safe."
@@ -221,14 +221,14 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                     Switch(checked = protect, onCheckedChange = null)
                 }
                 if (protect) {
-                    OutlinedTextField(
+                    HisaabTextField(
                         password, { password = it }, Modifier.fillMaxWidth(),
                         label = { Text("Password (at least ${BackupCodec.MIN_PASSWORD} characters)") },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     )
-                    OutlinedTextField(
+                    HisaabTextField(
                         confirm, { confirm = it }, Modifier.fillMaxWidth().padding(top = 8.dp),
                         label = { Text("Repeat password") },
                         singleLine = true,
@@ -287,7 +287,7 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
             onDismissRequest = viewModel::cancel,
             title = { Text("Backup password") },
             text = {
-                OutlinedTextField(
+                HisaabTextField(
                     pw, { pw = it },
                     label = { Text("Password") },
                     singleLine = true,

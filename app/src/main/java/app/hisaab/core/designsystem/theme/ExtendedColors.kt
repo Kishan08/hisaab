@@ -23,8 +23,11 @@ data class HisaabExtendedColors(
     val expenseTone: TonePair,
     val warningTone: TonePair,
     val categoryTones: Map<CategoryTone, TonePair>,
+    /** Brighter category colours for chart marks. Never used for text: they don't have the contrast for it. */
+    val chartTones: Map<CategoryTone, Color>,
 ) {
     fun tone(key: CategoryTone): TonePair = categoryTones.getValue(key)
+    fun chart(key: CategoryTone): Color = chartTones.getValue(key)
 }
 
 internal val LightExtended = HisaabExtendedColors(
@@ -45,6 +48,17 @@ internal val LightExtended = HisaabExtendedColors(
         CategoryTone.RED to TonePair(Color(0xFFFDE3E0), Color(0xFFA8321F)),
         CategoryTone.SLATE to TonePair(Color(0xFFE6E4EE), Color(0xFF4A4760)),
     ),
+    chartTones = mapOf(
+        CategoryTone.GREEN to Color(0xFF008A17),
+        CategoryTone.ORANGE to Color(0xFFF47230),
+        CategoryTone.VIOLET to Color(0xFF6A4CE2),
+        CategoryTone.BLUE to Color(0xFF257DE0),
+        CategoryTone.YELLOW to Color(0xFFF2A600),
+        CategoryTone.PINK to Color(0xFFEE7FAC),
+        CategoryTone.TEAL to Color(0xFF00B894),
+        CategoryTone.RED to Color(0xFFEC4647),
+        CategoryTone.SLATE to Color(0xFF8A869C),
+    ),
 )
 
 internal val DarkExtended = HisaabExtendedColors(
@@ -64,6 +78,17 @@ internal val DarkExtended = HisaabExtendedColors(
         CategoryTone.TEAL to TonePair(Color(0xFF113A35), Color(0xFF86DDCF)),
         CategoryTone.RED to TonePair(Color(0xFF41201C), Color(0xFFFFA89C)),
         CategoryTone.SLATE to TonePair(Color(0xFF2A2838), Color(0xFFC8C4DA)),
+    ),
+    chartTones = mapOf(
+        CategoryTone.GREEN to Color(0xFF0AAC23),
+        CategoryTone.ORANGE to Color(0xFFE76624),
+        CategoryTone.VIOLET to Color(0xFF9887EF),
+        CategoryTone.BLUE to Color(0xFF338CED),
+        CategoryTone.YELLOW to Color(0xFFD28E05),
+        CategoryTone.PINK to Color(0xFFE24D8B),
+        CategoryTone.TEAL to Color(0xFF00A888),
+        CategoryTone.RED to Color(0xFFEB6263),
+        CategoryTone.SLATE to Color(0xFF8C87A6),
     ),
 )
 

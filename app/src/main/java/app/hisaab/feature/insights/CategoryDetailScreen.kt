@@ -29,6 +29,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.hisaab.core.designsystem.component.FigureText
 import app.hisaab.core.designsystem.component.HisaabTile
 import app.hisaab.core.designsystem.component.IconBadge
 import app.hisaab.core.designsystem.theme.AmountLarge
@@ -47,14 +48,14 @@ import app.hisaab.domain.analytics.AnalyticsSource
 import app.hisaab.domain.analytics.SpendStats
 import app.hisaab.domain.transactions.TransactionQuery
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import java.time.YearMonth
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import java.time.LocalDate
-import java.time.YearMonth
-import javax.inject.Inject
 
 data class CategoryDetailUiState(
     val loading: Boolean = true,
@@ -157,7 +158,7 @@ private fun HeaderTile(ui: CategoryDetailUiState, st: SpendStats) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(money(st.amount), style = AmountLarge)
+                FigureText(money(st.amount), AmountLarge)
                 Text(countText(st.count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

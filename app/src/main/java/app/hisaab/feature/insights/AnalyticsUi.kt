@@ -1,5 +1,13 @@
 package app.hisaab.feature.insights
 
+import androidx.compose.material3.LocalContentColor
+import app.hisaab.core.ui.toneOf
+import app.hisaab.core.ui.charts.SpendCalendar
+import java.time.LocalDate
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.clickable
@@ -22,13 +30,10 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingFlat
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material3.FilterChip
+import app.hisaab.core.designsystem.component.HisaabChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -56,10 +61,10 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-/** Chart colour for a category: the strong colour of its tone, so it reads in both themes. */
+/** Chart colour for a category. For chart marks only; text and icons use the category's tone. */
 @Composable
 fun categoryColor(category: Category?): Color =
-    if (category == null) HisaabThemeExt.colors.tone(CategoryTone.SLATE).content else tonePair(category.color).content
+    HisaabThemeExt.colors.chart(if (category == null) CategoryTone.SLATE else toneOf(category.color))
 
 /** "Nov", or "Jan ’26" when the year changes inside a range. */
 fun shortMonth(m: YearMonth, withYear: Boolean = false): String {
@@ -118,26 +123,26 @@ fun ChartCaption(text: String, modifier: Modifier = Modifier, action: (@Composab
 }
 
 @Composable
-fun <T> SegmentedChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    SingleChoiceSegmentedButtonRow(modifier) {
-        options.forEachIndexed { i, o ->
-            SegmentedButton(
-                selected = o == selected,
-                onClick = { onSelect(o) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                icon = {},
-            ) { Text(label(o), style = MaterialTheme.typography.labelMedium) }
-        }
-    }
-}
-
-@Composable
 fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
+        options.forEach { o -> HisaabChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
+    }
+}
+
+/** The month's days as a calendar with the picked day's total above it. */
+@Composable
+fun DailyCalendarCard(month: YearMonth, days: List<Money>, average: Money?, today: LocalDate, switcher: @Composable ColumnScope.() -> Unit = {}) {
+    var selected by rememberSaveable(month) { mutableStateOf<Int?>(null) }
+    val current = month == YearMonth.from(today)
+    ChartCard("Daily spending", subtitle = average?.let { "Average ${money(it)} a day" + if (current) " so far" else "" }) {
+        switcher()
+        ChartCaption(
+            selected?.takeIf { it in days.indices }?.let { "${Dates.day(month.atDay(it + 1), today)}: ${money(days[it])}" } ?: "Tap a day to see its total",
+        )
+        SpendCalendar(month, days, lastDay = if (current) today.dayOfMonth else days.size, selected = selected, onSelect = { selected = it })
     }
 }
 
@@ -201,7 +206,7 @@ fun CategoryAmountRow(
                 Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Text(money(amount), style = MaterialTheme.typography.bodyLarge)
             }
-            ShareBar(fraction, tone.content)
+            ShareBar(fraction, categoryColor(category))
             val line = listOfNotNull(pct?.let { "$it%" }, detail).joinToString(" · ")
             if (line.isNotEmpty()) {
                 Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -213,10 +218,12 @@ fun CategoryAmountRow(
 /** Small label/value pair for stat grids. */
 @Composable
 fun Stat(label: String, value: String, modifier: Modifier = Modifier, note: String? = null) {
+    // Follows the tile's own colour, so it also reads on a hero tile.
+    val muted = LocalContentColor.current.copy(alpha = 0.8f)
     Column(modifier.padding(vertical = 6.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = muted)
         Text(value, style = MaterialTheme.typography.titleMedium)
-        if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = muted)
     }
 }
 

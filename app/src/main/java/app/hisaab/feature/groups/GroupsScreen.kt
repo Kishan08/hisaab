@@ -1,5 +1,9 @@
 package app.hisaab.feature.groups
 
+import app.hisaab.core.designsystem.component.AddFab
+import app.hisaab.core.designsystem.component.cardItems
+import app.hisaab.core.designsystem.component.CardSlice
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,11 +81,7 @@ fun GroupsScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = { HisaabTopBar("Groups", onBack) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onNew,
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("New group") },
-            )
+            AddFab("New group", onClick = onNew)
         },
     ) { padding ->
         val list = rows ?: return@Scaffold
@@ -98,13 +98,13 @@ fun GroupsScreen(
         }
         val active = list.filter { !it.group.isArchived }
         val archived = list.filter { it.group.isArchived }
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
-            items(active, key = { it.group.id }) { r -> GroupManageRow(r, onClick = { onOpen(r.group.id) }) }
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp)) {
+            cardItems(active, key = { it.group.id }) { r -> GroupManageRow(r, onClick = { onOpen(r.group.id) }) }
             if (archived.isNotEmpty()) {
                 item(key = "archived") {
                     SectionLabel("Archived", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
                 }
-                items(archived, key = { it.group.id }) { r -> GroupManageRow(r, onClick = { onOpen(r.group.id) }) }
+                cardItems(archived, key = { it.group.id }) { r -> GroupManageRow(r, onClick = { onOpen(r.group.id) }) }
             }
         }
     }

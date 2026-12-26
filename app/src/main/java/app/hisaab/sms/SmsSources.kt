@@ -78,7 +78,7 @@ object SmsCsv {
     suspend fun read(reader: Reader, zone: ZoneId, fallbackMillis: Long, onMessage: suspend (SmsMessage) -> Unit): Int {
         val rows = records(reader).iterator()
         if (!rows.hasNext()) throw FormatException("The file is empty")
-        val header = rows.next().map { it.trim().lowercase().removePrefix("﻿") }
+        val header = rows.next().map { it.trim().lowercase().removePrefix("\uFEFF") }
         val bodyCol = header.indexOfFirst { it in BODY }.takeIf { it >= 0 } ?: throw FormatException("No message column found (expected a header like \"body\" or \"message\")")
         val senderCol = header.indexOfFirst { it in SENDER }
         val dateCol = header.indexOfFirst { it in DATE }

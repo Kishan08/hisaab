@@ -557,6 +557,18 @@ PennyWise was used as a reference for behaviour only. The rules, word lists and 
 - **Measured** on the 73 sample bills that aren't fuel slips: items add up to the bill on 56, and on all 6 of the
   user's own. Most of the rest have a misread digit. `BillSamplesTest` checks the item counts.
 
+## 12.13 As built: Bento Lift redesign
+
+Replaces the navigation described in section 6 and the tablet rail in 12.5.
+
+- **Navigation:** a floating bar (`FloatingBar`) with Home, Activity, Scan and More, and a separate round + that opens the new-expense form directly. It shows on those three pages only, on every screen size. Pages under it end with `floatingBarSpace`, so the last row scrolls clear.
+- **More** opens a bottom sheet (`MoreSheet`, entries in `MoreDestination`): Insights, Reports, Accounts, Groups, Recurring, Categories, Merchant rules, Bank SMS, Backup, Settings. Insights and Settings are ordinary pages with a back button. Settings no longer repeats the links that are in the sheet.
+- **Paste SMS** is also a button on a new entry. Saving from there drops the empty form.
+- **Home:** running total against last month (`PaceChart`), income and saved tiles, and recurring entries due in the next 14 days.
+- **Daily spending** is a calendar (`SpendCalendar`) in Insights and month details. Days are shaded by rank in quarters, so one large payment doesn't wash out the rest.
+- **Shared parts** are in `core/designsystem/component`: `HeroTile`, `CardSlice`/`cardItems` (lazy rows that read as one card), `HisaabChip`, `SegmentedChoice`, `HisaabTextField`, `AddFab`, `FigureText` (amounts shrink to fit and are never cut).
+- **Chart colours** are separate from text colours (`HisaabExtendedColors.chart`). They are for marks only, as some lack the contrast for text.
+
 ## 13. Build & signing (no standalone Java)
 
 ```powershell

@@ -1,5 +1,6 @@
 package app.hisaab.feature.groups
 
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,7 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -137,7 +138,7 @@ fun GroupPicker(groups: List<TxnGroup>, selectedId: Long?, onSelect: (Long?) -> 
     var open by rememberSaveable { mutableStateOf(false) }
     val selected = groups.firstOrNull { it.id == selectedId }
     fun name(g: TxnGroup) = g.name + if (g.isArchived) " (archived)" else ""
-    OutlinedCard(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = { open = true }, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -185,7 +186,7 @@ fun NewGroupDialog(error: String?, onCreate: (name: String, icon: String, color:
                 Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                OutlinedTextField(
+                HisaabTextField(
                     value = name,
                     onValueChange = { name = it.take(40) },
                     label = { Text("Name") },

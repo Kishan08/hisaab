@@ -17,7 +17,7 @@
 <p><b>See where the money goes</b></p>
 <ul>
 <li>A home dashboard: spent, income and saved this month, compared with the same point last month.</li>
-<li>Insights: category breakdown, monthly trends, comparisons with your own average, and drill-downs by category and month.</li>
+<li>Insights: category breakdown, a daily spending calendar, monthly trends, comparisons with your own average, and drill-downs by category and month.</li>
 <li>Monthly reports made automatically on the 1st. They are saved as snapshots that never change silently; if you edit an old transaction, Hisaab offers a new revision. Export as PDF or CSV.</li>
 <li>An optional reminder to record your income if a month has none.</li>
 </ul>

@@ -136,6 +136,36 @@ fun DonutChart(
     }
 }
 
+/**
+ * Running total through the month: [current] so far as a solid line with a fill, [previous] month dashed behind it.
+ * No axis labels, because the figures sit next to it in text.
+ */
+@Composable
+fun PaceChart(current: List<Long>, previous: List<Long>, color: Color, description: String, modifier: Modifier = Modifier, height: Dp = 96.dp) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, tween(700)) }
+    val days = maxOf(31, current.size, previous.size)
+    val max = maxOf(current.maxOrNull() ?: 0, previous.maxOrNull() ?: 0, 1L)
+    Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = description }) {
+        val inset = 6.dp.toPx()
+        val bottom = size.height - 2.dp.toPx()
+        fun points(values: List<Long>, scale: Float) = values.mapIndexed { i, v ->
+            Offset(inset + (size.width - inset * 2) * i / (days - 1), bottom - (bottom - inset) * (v.coerceAtLeast(0).toFloat() / max) * scale)
+        }
+        fun path(points: List<Offset>) = Path().apply { points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
+        if (previous.size > 1) {
+            val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 5.dp.toPx()))
+            drawPath(path(points(previous, 1f)), color.copy(alpha = 0.6f), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
+        }
+        val now = points(current, progress.value)
+        if (now.isEmpty()) return@Canvas
+        val fill = path(now).apply { lineTo(now.last().x, bottom); lineTo(now.first().x, bottom); close() }
+        drawPath(fill, color.copy(alpha = 0.16f))
+        drawPath(path(now), color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(color, 5.dp.toPx(), now.last())
+    }
+}
+
 data class BarSeries(val label: String, val color: Color)
 
 /**
@@ -289,9 +319,8 @@ fun ChartLegend(items: List<BarSeries>, modifier: Modifier = Modifier) {
 
 /** A thin proportional bar, used in category and payment-method lists. */
 @Composable
-fun ShareBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    Canvas(modifier.fillMaxWidth().height(6.dp)) {
+fun ShareBar(fraction: Float, color: Color, modifier: Modifier = Modifier, track: Color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+    Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val r = CornerRadius(size.height / 2f, size.height / 2f)
         drawRoundRect(track, cornerRadius = r)
         if (fraction > 0f) drawRoundRect(color, size = Size(size.width * fraction.coerceIn(0.02f, 1f), size.height), cornerRadius = r)

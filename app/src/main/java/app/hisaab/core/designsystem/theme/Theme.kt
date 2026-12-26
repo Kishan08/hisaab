@@ -15,15 +15,15 @@ import androidx.compose.ui.unit.dp
 import app.hisaab.core.model.ThemeMode
 
 val HisaabShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
+    extraSmall = RoundedCornerShape(16.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
 /** Bento tile corner radius used across cards. */
-val TileShape = RoundedCornerShape(26.dp)
+val TileShape = RoundedCornerShape(28.dp)
 
 @Composable
 fun isAppInDarkTheme(themeMode: ThemeMode): Boolean = when (themeMode) {

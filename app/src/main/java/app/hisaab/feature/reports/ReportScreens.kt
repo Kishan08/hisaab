@@ -1,5 +1,6 @@
 package app.hisaab.feature.reports
 
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -302,7 +303,7 @@ private fun RevisionBar(ui: ReportDetailUiState, onPick: (Int) -> Unit) {
 @Composable
 private fun OverviewTile(r: MonthlyReport) {
     val o = r.overview
-    HisaabTile(Modifier.fillMaxWidth()) {
+    HeroTile {
         StatRow(
             { Stat("Income", money(r, o.income), it, countText(o.incomeCount)) },
             { Stat("Spent", money(r, o.netSpent), it, if (o.refunded > 0) "after ${money(r, o.refunded)} refunds" else countText(o.expenseCount)) },

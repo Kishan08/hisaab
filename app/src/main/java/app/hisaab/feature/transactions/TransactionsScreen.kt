@@ -3,13 +3,13 @@ package app.hisaab.feature.transactions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,9 +18,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -30,12 +30,10 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,18 +45,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hisaab.core.designsystem.component.EmptyState
+import app.hisaab.core.designsystem.component.FigureText
+import app.hisaab.core.designsystem.component.HisaabChip
+import app.hisaab.core.designsystem.component.HisaabTextField
+import app.hisaab.core.designsystem.component.HisaabTile
 import app.hisaab.core.designsystem.component.ScreenTitle
+import app.hisaab.core.designsystem.component.cardItems
+import app.hisaab.core.designsystem.theme.HisaabThemeExt
+import app.hisaab.core.designsystem.theme.TonePair
 import app.hisaab.core.model.Category
 import app.hisaab.core.model.CategoryKind
+import app.hisaab.core.model.Money
 import app.hisaab.core.model.MoneyFormat
-import app.hisaab.core.model.investmentIds
 import app.hisaab.core.model.Transaction
 import app.hisaab.core.model.TxnStatus
 import app.hisaab.core.model.TxnType
+import app.hisaab.core.model.investmentIds
 import app.hisaab.core.ui.AppIcons
 import app.hisaab.core.ui.Dates
 import app.hisaab.core.ui.SectionLabel
@@ -69,7 +76,9 @@ import app.hisaab.domain.transactions.ListEntry
 import app.hisaab.domain.transactions.PeriodFilter
 import app.hisaab.domain.transactions.TxnSort
 import app.hisaab.feature.groups.GroupListRow
+import app.hisaab.feature.groups.listSpend
 import app.hisaab.feature.transactions.editor.EditableTypes
+import app.hisaab.navigation.floatingBarSpace
 import java.time.LocalDate
 
 private val PeriodFilter.label get() = when (this) {
@@ -99,7 +108,7 @@ fun TransactionsScreen(
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ScreenTitle("Transactions", Modifier.weight(1f))
+            ScreenTitle("Activity", Modifier.weight(1f))
             Box {
                 IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort") }
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -118,15 +127,15 @@ fun TransactionsScreen(
             EmptyState(
                 icon = Icons.AutoMirrored.Outlined.ReceiptLong,
                 title = "Nothing to show yet",
-                message = "Tap Add to record an expense, income, refund or transfer.",
+                message = "Tap + to record an expense, income, refund or transfer.",
             )
             return@Column
         }
 
-        OutlinedTextField(
+        HisaabTextField(
             value = viewModel.query.value,
             onValueChange = viewModel::setQuery,
-            placeholder = { Text("Search merchant, notes, category, group or amount") },
+            placeholder = { Text("Search name, note or amount", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             trailingIcon = {
                 if (viewModel.query.value.isNotEmpty()) {
@@ -134,29 +143,23 @@ fun TransactionsScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(28.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                unfocusedBorderColor = MaterialTheme.colorScheme.surfaceContainer,
-            ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
         FilterBar(ui, viewModel, onCategories = { categorySheet = true })
 
         ui.totals?.let { totals ->
-            val parts = buildList {
-                add("${ui.items.size} ${if (ui.items.size == 1) "transaction" else "transactions"}")
-                if (!totals.netSpent.isZero) add("spent ${MoneyFormat.format(totals.netSpent)}")
-                if (!totals.income.isZero) add("in ${MoneyFormat.format(totals.income)}")
-                if (!totals.invested.isZero) add("invested ${MoneyFormat.format(totals.invested)}")
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val c = HisaabThemeExt.colors
+                TotalTile("Spent", totals.netSpent, MaterialTheme.colorScheme.run { TonePair(primaryContainer, onPrimaryContainer) }, Modifier.weight(1f))
+                TotalTile("Income", totals.income, c.incomeTone, Modifier.weight(1f))
             }
+            val count = if (ui.items.size == 1) "1 transaction" else "${ui.items.size} transactions"
             Text(
-                parts.joinToString(" · "),
+                count + if (totals.invested.isZero) "" else " · ${MoneyFormat.format(totals.invested)} invested",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
             )
         }
 
@@ -195,7 +198,7 @@ private fun FilterBar(ui: TransactionsUiState, viewModel: TransactionsViewModel,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            FilterChip(
+            HisaabChip(
                 selected = f.period != PeriodFilter.ALL,
                 onClick = { periodMenu = true },
                 label = { Text(f.period.label) },
@@ -212,7 +215,7 @@ private fun FilterBar(ui: TransactionsUiState, viewModel: TransactionsViewModel,
             }
         }
         Box {
-            FilterChip(
+            HisaabChip(
                 selected = f.types.isNotEmpty(),
                 onClick = { typeMenu = true },
                 label = { Text(if (f.types.isEmpty()) "Type" else f.types.joinToString { it.label }) },
@@ -228,7 +231,7 @@ private fun FilterBar(ui: TransactionsUiState, viewModel: TransactionsViewModel,
                 }
             }
         }
-        FilterChip(
+        HisaabChip(
             selected = f.categoryIds.isNotEmpty(),
             onClick = onCategories,
             label = {
@@ -244,7 +247,7 @@ private fun FilterBar(ui: TransactionsUiState, viewModel: TransactionsViewModel,
         )
         if (ui.accounts.isNotEmpty()) {
             Box {
-                FilterChip(
+                HisaabChip(
                     selected = f.accountIds.isNotEmpty(),
                     onClick = { accountMenu = true },
                     label = {
@@ -271,7 +274,7 @@ private fun FilterBar(ui: TransactionsUiState, viewModel: TransactionsViewModel,
         }
         if (ui.groups.isNotEmpty()) {
             Box {
-                FilterChip(
+                HisaabChip(
                     selected = f.groupIds.isNotEmpty(),
                     onClick = { groupMenu = true },
                     label = {
@@ -296,7 +299,7 @@ private fun FilterBar(ui: TransactionsUiState, viewModel: TransactionsViewModel,
                 }
             }
         }
-        FilterChip(
+        HisaabChip(
             selected = TxnStatus.UNVERIFIED in f.statuses,
             onClick = viewModel::toggleUnconfirmed,
             label = { Text("Needs confirming") },
@@ -324,32 +327,38 @@ private fun TransactionList(
     val memberLookups = remember(ui.lookups) { ui.lookups.copy(groups = emptyMap()) }
     val investmentIds = remember(ui.categories) { ui.categories.investmentIds() }
 
-    fun LazyListScope.entry(e: ListEntry, caption: (Transaction) -> String) {
-        when (e) {
-            is ListEntry.Single -> item(key = e.transaction.id) {
-                val t = e.transaction
-                TransactionRow(t, ui.lookups, onClick = { onOpen(t.id) }, trailingCaption = caption(t))
-            }
-            is ListEntry.Group -> {
-                val group = ui.lookups.group(e.groupId) ?: return
-                val open = e.groupId in expanded
-                item(key = e.key) {
-                    GroupListRow(group, e.items, open, investmentIds, onToggle = { toggle(e.groupId) }, onOpen = { onOpenGroup(e.groupId) })
-                }
-                if (open) {
-                    items(e.items, key = { it.id }) { t ->
-                        TransactionRow(
-                            t, memberLookups, onClick = { onOpen(t.id) },
-                            modifier = Modifier.padding(start = 20.dp),
-                            trailingCaption = Dates.day(t.occurredAt.atZone(t.zoneId).toLocalDate(), ui.today),
-                        )
+    // The entries of one day (or the whole list when sorted by amount) share a card, open groups' rows included.
+    fun LazyListScope.card(entries: List<ListEntry>, caption: (Transaction) -> String) {
+        val rows = buildList<Pair<Any, @Composable () -> Unit>> {
+            entries.forEach { e ->
+                when (e) {
+                    is ListEntry.Single -> add(e.transaction.id to {
+                        val t = e.transaction
+                        TransactionRow(t, ui.lookups, onClick = { onOpen(t.id) }, trailingCaption = caption(t))
+                    })
+                    is ListEntry.Group -> {
+                        val group = ui.lookups.group(e.groupId) ?: return@forEach
+                        val open = e.groupId in expanded
+                        add(e.key to {
+                            GroupListRow(group, e.items, open, investmentIds, onToggle = { toggle(e.groupId) }, onOpen = { onOpenGroup(e.groupId) })
+                        })
+                        if (open) e.items.forEach { t ->
+                            add(t.id to {
+                                TransactionRow(
+                                    t, memberLookups, onClick = { onOpen(t.id) },
+                                    modifier = Modifier.padding(start = 20.dp),
+                                    trailingCaption = if (byDate) Dates.day(t.occurredAt.atZone(t.zoneId).toLocalDate(), ui.today) else caption(t),
+                                )
+                            })
+                        }
                     }
                 }
             }
         }
+        cardItems(rows, key = { it.first }) { it.second() }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = floatingBarSpace)) {
         if (byDate) {
             // Month headers once the list goes beyond the current month, e.g. after scanning older messages.
             // A group sits under the date of its first transaction in list order (its newest when newest first).
@@ -360,12 +369,15 @@ private fun TransactionList(
                 if (showMonths) item(key = "m$month") { MonthHeader(month, count, onClick = { onMonth(month) }) }
                 val byDay = monthEntries.groupBy { it.anchor.occurredAt.atZone(it.anchor.zoneId).toLocalDate() }
                 byDay.forEach { (day, list) ->
-                    item(key = "h$day") { DayHeader(day, ui.today) }
-                    list.forEach { e -> entry(e) { t -> Dates.time(t.occurredAt.atZone(t.zoneId).toLocalTime()) } }
+                    item(key = "h$day") {
+                        val items = list.flatMap { e -> when (e) { is ListEntry.Single -> listOf(e.transaction); is ListEntry.Group -> e.items } }
+                        DayHeader(day, ui.today, listSpend(items, investmentIds))
+                    }
+                    card(list) { t -> Dates.time(t.occurredAt.atZone(t.zoneId).toLocalTime()) }
                 }
             }
         } else {
-            ui.entries.forEach { e -> entry(e) { t -> Dates.day(t.occurredAt.atZone(t.zoneId).toLocalDate(), ui.today) } }
+            card(ui.entries) { t -> Dates.day(t.occurredAt.atZone(t.zoneId).toLocalDate(), ui.today) }
         }
     }
 }
@@ -395,8 +407,21 @@ private fun MonthHeader(month: java.time.YearMonth, count: Int, onClick: () -> U
 }
 
 @Composable
-private fun DayHeader(day: LocalDate, today: LocalDate) {
-    SectionLabel(Dates.day(day, today), Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp))
+private fun DayHeader(day: LocalDate, today: LocalDate, spent: Money) {
+    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
+        SectionLabel(Dates.day(day, today), Modifier.weight(1f))
+        if (!spent.isZero) {
+            Text(MoneyFormat.format(spent), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun TotalTile(label: String, amount: Money, tone: TonePair, modifier: Modifier) {
+    HisaabTile(modifier, tone.container, tone.content, PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+        FigureText(MoneyFormat.format(amount), MaterialTheme.typography.titleLarge)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

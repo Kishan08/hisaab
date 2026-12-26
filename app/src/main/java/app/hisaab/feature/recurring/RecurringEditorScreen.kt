@@ -21,12 +21,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
+import app.hisaab.core.designsystem.component.HisaabChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -385,10 +385,10 @@ private fun EditorBody(ui: RecurringEditorUiState, viewModel: RecurringEditorVie
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(TxnType.EXPENSE to "Expense", TxnType.INCOME to "Income").forEach { (type, label) ->
-                FilterChip(selected = form.type == type, onClick = { viewModel.setType(type) }, label = { Text(label) }, enabled = !ui.isEdit)
+                HisaabChip(selected = form.type == type, onClick = { viewModel.setType(type) }, label = { Text(label) }, enabled = !ui.isEdit)
             }
         }
-        OutlinedTextField(
+        HisaabTextField(
             value = form.name,
             onValueChange = viewModel::setName,
             label = { Text("Name") },
@@ -399,7 +399,7 @@ private fun EditorBody(ui: RecurringEditorUiState, viewModel: RecurringEditorVie
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        HisaabTextField(
             value = form.amountText,
             onValueChange = viewModel::setAmount,
             label = { Text("Amount every month") },
@@ -427,7 +427,7 @@ private fun EditorBody(ui: RecurringEditorUiState, viewModel: RecurringEditorVie
         OptionDropdown("Starts", viewModel.startChoices(), form.startMonth, Dates::month, viewModel::setStart, enabled = ui.canChangeStart)
         val due = viewModel.dueOnSave()
         if (due > 0) Hint(if (due == 1) "This month's entry is already due, so it's logged when you save." else "$due entries are already due and are logged when you save.")
-        OutlinedTextField(
+        HisaabTextField(
             value = form.paymentsText,
             onValueChange = viewModel::setPayments,
             label = { Text("Number of payments (optional)") },
@@ -440,7 +440,7 @@ private fun EditorBody(ui: RecurringEditorUiState, viewModel: RecurringEditorVie
             modifier = Modifier.fillMaxWidth(),
         )
         AccountDropdown(if (form.type == TxnType.INCOME) "Received in" else "Paid from", accounts, form.accountId, true, null, viewModel::setAccount)
-        OutlinedTextField(
+        HisaabTextField(
             value = form.notes,
             onValueChange = viewModel::setNotes,
             label = { Text("Notes (optional)") },
@@ -483,7 +483,7 @@ private fun <T> OptionDropdown(
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded && enabled, onExpandedChange = { if (enabled) expanded = it }) {
-        OutlinedTextField(
+        HisaabTextField(
             value = text(selected),
             onValueChange = {},
             readOnly = true,

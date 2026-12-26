@@ -1,6 +1,15 @@
 package app.hisaab.navigation
 
 import androidx.compose.material.icons.Icons
+import app.hisaab.core.designsystem.theme.CategoryTone
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.outlined.DocumentScanner
@@ -9,8 +18,6 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Insights
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import kotlinx.serialization.Serializable
 
@@ -66,6 +73,7 @@ object DeepLinks {
     const val RECURRING = "hisaab://recurring"
 }
 
+/** Pages with their own place in the floating bar. The rest open from the More sheet ([MoreDestination]). */
 enum class TopLevelDestination(
     val route: Any,
     val label: String,
@@ -75,6 +83,17 @@ enum class TopLevelDestination(
     HOME(HomeRoute, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
     TRANSACTIONS(TransactionsRoute, "Activity", Icons.AutoMirrored.Rounded.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
     SCAN(ScanRoute, "Scan", Icons.Rounded.DocumentScanner, Icons.Outlined.DocumentScanner),
-    INSIGHTS(InsightsRoute, "Insights", Icons.Rounded.Insights, Icons.Outlined.Insights),
-    SETTINGS(SettingsRoute, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings),
+}
+
+enum class MoreDestination(val route: Any, val label: String, val icon: ImageVector, val tone: CategoryTone) {
+    INSIGHTS(InsightsRoute, "Insights", Icons.Outlined.Insights, CategoryTone.VIOLET),
+    REPORTS(ReportsRoute, "Reports", Icons.Outlined.Description, CategoryTone.PINK),
+    ACCOUNTS(AccountsRoute, "Accounts", Icons.Outlined.AccountBalance, CategoryTone.BLUE),
+    GROUPS(GroupsRoute, "Groups", Icons.Outlined.Folder, CategoryTone.ORANGE),
+    RECURRING(RecurringRoute, "Recurring", Icons.Outlined.EventRepeat, CategoryTone.GREEN),
+    CATEGORIES(CategoriesRoute, "Categories", Icons.Outlined.Category, CategoryTone.YELLOW),
+    RULES(MerchantRulesRoute, "Merchant rules", Icons.Outlined.Storefront, CategoryTone.PINK),
+    SMS(SmsSettingsRoute, "Bank SMS", Icons.Outlined.Sms, CategoryTone.GREEN),
+    BACKUP(BackupRoute, "Backup", Icons.Outlined.Backup, CategoryTone.TEAL),
+    SETTINGS(SettingsRoute, "Settings", Icons.Outlined.Settings, CategoryTone.SLATE),
 }

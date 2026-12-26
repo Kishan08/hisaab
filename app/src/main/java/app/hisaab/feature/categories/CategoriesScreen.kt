@@ -1,5 +1,12 @@
 package app.hisaab.feature.categories
 
+import app.hisaab.core.designsystem.component.SegmentedChoice
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import app.hisaab.core.designsystem.component.AddFab
+import app.hisaab.core.designsystem.component.cardItems
+import app.hisaab.core.designsystem.component.CardSlice
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -69,33 +76,34 @@ fun CategoriesScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = { HisaabTopBar("Categories", onBack) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onEdit(kind, 0) },
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("New category") },
-            )
+            AddFab("New category", onClick = { onEdit(kind, 0) })
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Spending") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Income") })
-            }
+            SegmentedChoice(
+                options = listOf(0, 1),
+                selected = tab,
+                label = { if (it == 0) "Spending" else "Income" },
+                onSelect = { tab = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                fill = true,
+            )
             val list = all?.filter { it.kind == kind } ?: return@Column
             val active = list.filter { !it.isArchived }
             val archived = list.filter { it.isArchived }
             LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+                // One card per category, with its subcategories inside.
                 active.filter { it.parentId == null }.forEach { parent ->
-                    item(key = parent.id) { CategoryRow(parent, indent = false, onClick = { onEdit(kind, parent.id) }) }
-                    items(active.filter { it.parentId == parent.id }, key = { it.id }) { child ->
-                        CategoryRow(child, indent = true, onClick = { onEdit(kind, child.id) })
+                    cardItems(listOf(parent) + active.filter { it.parentId == parent.id }, key = { it.id }) { c ->
+                        CategoryRow(c, indent = c.id != parent.id, onClick = { onEdit(kind, c.id) })
                     }
+                    item(key = "gap${parent.id}") { Spacer(Modifier.height(8.dp)) }
                 }
                 if (archived.isNotEmpty()) {
                     item(key = "archived") {
                         SectionLabel("Archived", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
                     }
-                    items(archived, key = { it.id }) { c ->
+                    cardItems(archived, key = { it.id }) { c ->
                         CategoryRow(c, indent = false, onClick = { onEdit(kind, c.id) }, caption = "Hidden when adding transactions")
                     }
                 }

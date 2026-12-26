@@ -21,14 +21,14 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
+import app.hisaab.core.designsystem.component.ActionChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import app.hisaab.core.designsystem.component.HisaabChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -261,7 +261,7 @@ fun AccountEditorScreen(onDone: () -> Unit, viewModel: AccountEditorViewModel = 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val tone = tonePair(ui.original?.color ?: AccountEditorViewModel.defaultColor(f.type).name)
                 IconBadge(AppIcons.forAccountType(f.type), tone.container, tone.content, size = 56)
-                OutlinedTextField(
+                HisaabTextField(
                     value = f.name,
                     onValueChange = viewModel::setName,
                     label = { Text("Name") },
@@ -278,7 +278,7 @@ fun AccountEditorScreen(onDone: () -> Unit, viewModel: AccountEditorViewModel = 
                 SectionLabel("Type")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AccountType.entries.forEach { t ->
-                        FilterChip(
+                        HisaabChip(
                             selected = f.type == t,
                             onClick = { viewModel.setType(t) },
                             label = { Text(t.label) },
@@ -289,7 +289,7 @@ fun AccountEditorScreen(onDone: () -> Unit, viewModel: AccountEditorViewModel = 
             }
 
             if (f.type != AccountType.CASH) {
-                OutlinedTextField(
+                HisaabTextField(
                     value = f.institution,
                     onValueChange = viewModel::setInstitution,
                     label = { Text("Bank or provider (optional)") },
@@ -298,7 +298,7 @@ fun AccountEditorScreen(onDone: () -> Unit, viewModel: AccountEditorViewModel = 
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                HisaabTextField(
                     value = f.last4,
                     onValueChange = viewModel::setLast4,
                     label = { Text("Last 4 digits (optional)") },
@@ -309,7 +309,7 @@ fun AccountEditorScreen(onDone: () -> Unit, viewModel: AccountEditorViewModel = 
                 )
             }
 
-            OutlinedTextField(
+            HisaabTextField(
                 value = f.openingText,
                 onValueChange = viewModel::setOpening,
                 label = { Text(if (f.owes) "Amount owed now (optional)" else "Opening balance (optional)") },
@@ -329,7 +329,7 @@ fun AccountEditorScreen(onDone: () -> Unit, viewModel: AccountEditorViewModel = 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel("Balance as of")
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AssistChip(
+                    ActionChip(
                         onClick = { pickDate = true },
                         label = { Text(f.openingDate?.let { Dates.day(it, ui.today) } ?: "Start of records") },
                         leadingIcon = { Icon(Icons.Outlined.CalendarToday, contentDescription = null, Modifier.size(18.dp)) },

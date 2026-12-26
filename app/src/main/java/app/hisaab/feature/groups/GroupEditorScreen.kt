@@ -19,7 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -197,7 +197,7 @@ private fun EditorBody(ui: GroupEditorUiState, viewModel: GroupEditorViewModel, 
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             GroupBadge(TxnGroup(name = form.name, icon = form.icon, color = form.color), size = 56)
-            OutlinedTextField(
+            HisaabTextField(
                 value = form.name,
                 onValueChange = viewModel::setName,
                 label = { Text("Name") },

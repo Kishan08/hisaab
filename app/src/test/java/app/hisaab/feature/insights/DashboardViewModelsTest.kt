@@ -84,7 +84,7 @@ class DashboardViewModelsTest : DbTest() {
             app.hisaab.schedule.MonthlyScheduler(ctx, prefs, reminders, app.hisaab.data.repository.RecurringRepository(db, clock), clock),
             app.hisaab.notifications.Notifier(ctx, prefs),
         )
-        val vm = HomeViewModel(analytics, txns, reminders, actions, clock)
+        val vm = HomeViewModel(analytics, txns, reminders, app.hisaab.data.repository.RecurringRepository(db, clock), actions, clock)
         collectors.launch { vm.state.collect {} }
         waitFor { !vm.state.value.loading && vm.state.value.recent.size == 5 }
         val ui = vm.state.value
@@ -100,6 +100,10 @@ class DashboardViewModelsTest : DbTest() {
         assertTrue(ui.trend.last().partial)
         // October up to the 7th: ₹3,000 spent on the 3rd.
         assertEquals(Money(3_000_00), ui.lastMonthSoFar)
+        // Running totals: up to today for this month, every day for last month.
+        assertEquals(listOf(0L, 1_000_00L, 1_500_00L, 1_500_00L, 1_500_00L, 1_500_00L, 1_500_00L), ui.pace)
+        assertEquals(31, ui.lastPace.size)
+        assertEquals(listOf(0L, 0L, 3_000_00L), ui.lastPace.take(3))
 
         vm.setTrendMode(TrendMode.YEARLY)
         waitFor { vm.state.value.trendMode == TrendMode.YEARLY }

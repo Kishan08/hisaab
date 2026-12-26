@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.AssistChip
+import app.hisaab.core.designsystem.component.ActionChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,7 +88,7 @@ internal fun ReceiptCard(receipt: ReceiptCheck, today: LocalDate, onAmount: (Mon
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (listOfNotNull(draft.amount) + draft.amountOptions).forEach { amount ->
-                    AssistChip(onClick = { onAmount(amount) }, label = { Text(MoneyFormat.format(amount)) })
+                    ActionChip(onClick = { onAmount(amount) }, label = { Text(MoneyFormat.format(amount)) })
                 }
             }
         }

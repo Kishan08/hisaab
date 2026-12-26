@@ -115,7 +115,7 @@ fun OnboardingScreen(onFinished: () -> Unit, onReview: () -> Unit, viewModel: On
                 }
                 OutlinedButton(onClick = { viewModel.smsSkipped(); next() }, modifier = Modifier.fillMaxWidth()) { Text("Use without SMS") }
                 Text(
-                    "Without SMS access you can add transactions yourself, paste a message or import an SMS backup. You can change this later in Settings.",
+                    "Without SMS access you can add transactions yourself, paste a message or import an SMS backup. You can change this later in More › Bank SMS.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -129,7 +129,7 @@ fun OnboardingScreen(onFinished: () -> Unit, onReview: () -> Unit, viewModel: On
                 OutlinedButton(onClick = next, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
             }
             Step.READY -> {
-                Page(Icons.Outlined.CheckCircle, "You're all set", if (sms.granted) "Hisaab is checking your recent messages for transactions." else "Tap Add on the home screen to record your first expense.")
+                Page(Icons.Outlined.CheckCircle, "You're all set", if (sms.granted) "Hisaab is checking your recent messages for transactions." else "Tap + on the home screen to record your first expense.")
                 BatchStatus(batch, onDismiss = {}, onReview = null)
                 val s = (batch as? BatchState.Done)?.summary
                 if (s != null && s.unconfirmed > 0) {

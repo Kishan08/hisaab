@@ -1,5 +1,10 @@
 package app.hisaab.feature.sms
 
+import app.hisaab.core.designsystem.component.SegmentedChoice
+import app.hisaab.core.designsystem.component.AddFab
+import app.hisaab.core.designsystem.component.cardItems
+import app.hisaab.core.designsystem.component.CardSlice
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +30,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -82,7 +87,7 @@ fun ParserRulesScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: Par
         contentWindowInsets = WindowInsets(0),
         topBar = { HisaabTopBar("Custom parser rules", onBack) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { onEdit(0) }, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("New rule") })
+            AddFab("New rule", onClick = { onEdit(0) })
         },
     ) { padding ->
         val list = rules ?: return@Scaffold
@@ -96,7 +101,7 @@ fun ParserRulesScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: Par
             return@Scaffold
         }
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(bottom = 96.dp)) {
-            items(list, key = { it.id }) { r ->
+            cardItems(list, key = { it.id }) { r ->
                 Column(Modifier.fillMaxWidth().clickable { onEdit(r.id) }.padding(horizontal = 20.dp, vertical = 12.dp)) {
                     Text(r.name, style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -196,19 +201,23 @@ fun ParserRuleEditorScreen(onDone: () -> Unit, viewModel: ParserRuleEditorViewMo
             Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            OutlinedTextField(
+            HisaabTextField(
                 r.name, viewModel::setName, label = { Text("Name (shown as the bank)") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                SegmentedButton(selected = !r.moneyIn, onClick = { viewModel.setMoneyIn(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Money out") }
-                SegmentedButton(selected = r.moneyIn, onClick = { viewModel.setMoneyIn(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Money in") }
-            }
-            OutlinedTextField(
+            SegmentedChoice(
+                options = listOf(false, true),
+                selected = r.moneyIn,
+                label = { if (it) "Money in" else "Money out" },
+                onSelect = viewModel::setMoneyIn,
+                modifier = Modifier.fillMaxWidth(),
+                fill = true,
+            )
+            HisaabTextField(
                 r.senderRegex, viewModel::setSender, label = { Text("Sender pattern (optional)") }, placeholder = { Text("e.g. COOPBK") },
                 singleLine = true, textStyle = mono, modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
+            HisaabTextField(
                 r.bodyRegex, viewModel::setBody, label = { Text("Message pattern") }, textStyle = mono, minLines = 3, modifier = Modifier.fillMaxWidth(),
                 isError = r.bodyRegex.isNotBlank() && r.toCustomRule().problem() != null,
                 supportingText = { Text(r.toCustomRule().problem()?.takeIf { r.bodyRegex.isNotBlank() } ?: "A regular expression. Spaces in messages are collapsed to single spaces.") },
@@ -223,7 +232,7 @@ fun ParserRuleEditorScreen(onDone: () -> Unit, viewModel: ParserRuleEditorViewMo
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            OutlinedTextField(s.sample, viewModel::setSample, label = { Text("Test with a sample message") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+            HisaabTextField(s.sample, viewModel::setSample, label = { Text("Test with a sample message") }, minLines = 3, modifier = Modifier.fillMaxWidth())
             if (s.sample.isNotBlank()) {
                 when (val result = viewModel.test()) {
                     null -> Text("Fix the pattern to test it.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

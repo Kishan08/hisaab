@@ -1,5 +1,6 @@
 package app.hisaab.feature.insights
 
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -129,9 +130,9 @@ fun MonthDetailScreen(
                 )
             }
             item {
-                HisaabTile(Modifier.fillMaxWidth()) {
+                HeroTile {
                     if (ui.month == ui.currentMonth) {
-                        Text("So far this month", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("So far this month", style = MaterialTheme.typography.labelLarge)
                     }
                     StatRow({ Stat("Income", money(s.income), it) }, { Stat("Spent", money(s.netSpent), it, s.refunded.takeIf { r -> r.isPositive }?.let { r -> "after ${money(r)} refunds" }) })
                     StatRow(
@@ -172,7 +173,7 @@ fun MonthDetailScreen(
                     }
                 }
             }
-            if (ui.daily.any { it.isPositive }) item { DailyTile(ui) }
+            if (ui.daily.any { it.isPositive }) item { DailyCalendarCard(ui.month, ui.daily, ui.averageDaily, ui.today) }
             item {
                 Text(
                     if (ui.transactions.isEmpty()) "No transactions" else "Transactions (${ui.transactions.size})",
@@ -186,28 +187,5 @@ fun MonthDetailScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DailyTile(ui: MonthDetailUiState) {
-    var selected by rememberSaveable(ui.month) { mutableStateOf<Int?>(null) }
-    val days = ui.daily
-    ChartCard("Daily spending", subtitle = ui.averageDaily?.let { "Average ${money(it)} a day" }) {
-        val sel = selected
-        ChartCaption(
-            if (sel != null && sel in days.indices) "${Dates.day(ui.month.atDay(sel + 1), ui.today)}: ${money(days[sel])}" else "Tap a day to see its total",
-        )
-        BarChart(
-            labels = days.indices.map { (it + 1).toString() },
-            values = days.map { listOf(it.minor) },
-            series = listOf(BarSeries("Spending", MaterialTheme.colorScheme.tertiary)),
-            description = "Daily spending: " + days.withIndex().filter { it.value.isPositive }.joinToString { "day ${it.index + 1} ${money(it.value)}" },
-            selected = selected,
-            onSelect = { selected = it },
-            averageLine = ui.averageDaily?.minor,
-            labelEvery = 5,
-            height = 150.dp,
-        )
     }
 }

@@ -1,5 +1,7 @@
 # Hisaab
 
+![Hisaab: your spending, clear and private](fastlane/metadata/android/en-US/images/featureGraphic.png)
+
 An offline expense manager for Android. It tracks spending and income from bank SMS (optional) or manual
 entry, shows where the money goes, and makes monthly reports. Everything stays on the phone: the app has no
 internet permission, no ads and no analytics.
@@ -10,6 +12,23 @@ internet permission, no ads and no analytics.
   phone by a bundled model, and the image isn't kept.
 - **Storage:** an encrypted SQLCipher database whose key is protected by Android Keystore.
 - **Backups:** files you save yourself, optionally password-protected. See [docs/BACKUP_FORMAT.md](docs/BACKUP_FORMAT.md).
+
+## Screenshots
+
+All figures and shop names are sample data.
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_home.png" width="24%" alt="Home: spending so far against last month">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_calendar.png" width="24%" alt="Daily spending calendar">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_insights.png" width="24%" alt="Insights: spending by category">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_activity.png" width="24%" alt="Activity: transactions grouped by day">
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_scan.png" width="24%" alt="A scanned bill filled in as an expense">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_report.png" width="24%" alt="Monthly report">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_more.png" width="24%" alt="The More sheet">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8_dark.png" width="24%" alt="Home in the dark theme">
+</p>
 
 ## Build
 

@@ -1,51 +1,38 @@
 package app.hisaab.feature.settings
 
 import android.os.Build
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.CurrencyRupee
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.fragment.app.FragmentActivity
-import app.hisaab.security.AppLockPolicy
-import app.hisaab.security.Biometrics
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import app.hisaab.core.ui.TimePickDialog
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.EventRepeat
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material.icons.outlined.Sms
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.Category
+import androidx.compose.material.icons.outlined.CurrencyRupee
+import androidx.compose.material.icons.outlined.EventRepeat
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -53,32 +40,41 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hisaab.BuildConfig
 import app.hisaab.core.designsystem.component.HisaabTile
 import app.hisaab.core.designsystem.component.IconBadge
 import app.hisaab.core.designsystem.component.ScreenTitle
+import app.hisaab.core.designsystem.component.SegmentedChoice
 import app.hisaab.core.designsystem.theme.CategoryTone
 import app.hisaab.core.designsystem.theme.HisaabThemeExt
 import app.hisaab.core.model.AppearancePrefs
 import app.hisaab.core.model.GeneralPrefs
 import app.hisaab.core.model.ThemeMode
+import app.hisaab.core.ui.HisaabTopBar
+import app.hisaab.core.ui.TimePickDialog
+import app.hisaab.security.AppLockPolicy
+import app.hisaab.security.Biometrics
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
-    onCategories: () -> Unit,
-    onAccounts: () -> Unit,
-    onSms: () -> Unit,
-    onBackup: () -> Unit,
+    onBack: () -> Unit,
     onAbout: () -> Unit,
-    onMerchantRules: () -> Unit = {},
-    onGroups: () -> Unit = {},
-    onRecurring: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val prefs by viewModel.appearance.collectAsStateWithLifecycle()
@@ -89,13 +85,7 @@ fun SettingsScreen(
         systemNotifications = viewModel.systemNotificationsAllowed(),
         onNotifications = viewModel::setNotifications,
         onReminder = viewModel::setReminder,
-        onCategories = onCategories,
-        onGroups = onGroups,
-        onRecurring = onRecurring,
-        onMerchantRules = onMerchantRules,
-        onAccounts = onAccounts,
-        onSms = onSms,
-        onBackup = onBackup,
+        onBack = onBack,
         onAbout = onAbout,
         security = {
             SecurityTile(general, viewModel::setAppLock, viewModel::setLockTimeout, viewModel::setHideInRecents)
@@ -112,34 +102,16 @@ private fun SettingsContent(
     systemNotifications: Boolean,
     onNotifications: (Boolean) -> Unit,
     onReminder: (day: Int, minuteOfDay: Int) -> Unit,
-    onCategories: () -> Unit,
-    onGroups: () -> Unit,
-    onRecurring: () -> Unit,
-    onMerchantRules: () -> Unit,
-    onAccounts: () -> Unit,
-    onSms: () -> Unit,
-    onBackup: () -> Unit,
+    onBack: () -> Unit,
     onAbout: () -> Unit,
     security: @Composable () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
     onDynamicColor: (Boolean) -> Unit,
 ) {
     val tones = HisaabThemeExt.colors
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
-    ) {
-        ScreenTitle("Settings", modifier = Modifier.padding(top = 8.dp))
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            HisaabTile(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 6.dp)) {
-                NavRow(Icons.Outlined.Category, CategoryTone.ORANGE, "Categories", "Add, rename, archive or merge", onCategories)
-                NavRow(Icons.Outlined.Folder, CategoryTone.BLUE, "Groups", "Keep a shopping trip or a card bill together", onGroups)
-                NavRow(Icons.Outlined.EventRepeat, CategoryTone.GREEN, "Recurring", "EMI, SIP, rent, salary: logged every month", onRecurring)
-                NavRow(Icons.Outlined.Storefront, CategoryTone.PINK, "Merchant rules", "Which category each shop goes to, and its name", onMerchantRules)
-                NavRow(Icons.Outlined.AccountBalance, CategoryTone.BLUE, "Accounts", "Banks, cards, wallets and cash", onAccounts)
-                NavRow(Icons.Outlined.Sms, CategoryTone.GREEN, "SMS detection", "Bank SMS, paste, import, custom rules", onSms)
-                NavRow(Icons.Outlined.Backup, CategoryTone.TEAL, "Backup & export", "Back up, restore, export to CSV", onBackup)
-            }
-
+    Column(Modifier.fillMaxSize()) {
+        HisaabTopBar("Settings", onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HisaabTile(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val t = tones.tone(CategoryTone.VIOLET)
@@ -152,16 +124,14 @@ private fun SettingsContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                 )
-                val modes = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark")
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { i, (mode, label) ->
-                        SegmentedButton(
-                            selected = prefs.themeMode == mode,
-                            onClick = { onThemeMode(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                        ) { Text(label) }
-                    }
-                }
+                SegmentedChoice(
+                    options = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK),
+                    selected = prefs.themeMode,
+                    label = { mode -> when (mode) { ThemeMode.SYSTEM -> "System"; ThemeMode.LIGHT -> "Light"; ThemeMode.DARK -> "Dark" } },
+                    onSelect = onThemeMode,
+                    modifier = Modifier.fillMaxWidth(),
+                    fill = true,
+                )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     Row(
                         Modifier
@@ -170,7 +140,7 @@ private fun SettingsContent(
                             .toggleable(value = prefs.dynamicColor, role = Role.Switch, onValueChange = onDynamicColor),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 16.dp)) {
                             Text("Wallpaper colours", style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 "Use your wallpaper colours instead of the Hisaab palette",
@@ -242,7 +212,7 @@ private fun RemindersTile(
                 .toggleable(value = general.notificationsEnabled, role = Role.Switch, onValueChange = onNotifications),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 16.dp)) {
                 Text("Notifications", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     if (systemNotifications) "Detected transactions, income reminder, monthly report"
@@ -333,7 +303,7 @@ private fun SecurityTile(
                 }),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 16.dp)) {
                 Text("App lock", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     "Ask for your fingerprint, face or screen lock when opening Hisaab",
@@ -351,22 +321,14 @@ private fun SecurityTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
             )
-            // Two per row with large text, so "At once" isn't cut off.
-            val rows = AppLockPolicy.TIMEOUTS.let { if (LocalDensity.current.fontScale > 1.3f) it.chunked(2) else listOf(it) }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                rows.forEach { options ->
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        options.forEachIndexed { i, sec ->
-                            SegmentedButton(
-                                selected = general.lockTimeoutSeconds == sec,
-                                onClick = { onTimeout(sec) },
-                                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                                icon = {},
-                            ) { Text(if (sec == 0) "At once" else "${sec / 60} min", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
-                        }
-                    }
-                }
-            }
+            SegmentedChoice(
+                options = AppLockPolicy.TIMEOUTS,
+                selected = general.lockTimeoutSeconds,
+                label = { sec -> if (sec == 0) "At once" else "${sec / 60} min" },
+                onSelect = onTimeout,
+                modifier = Modifier.fillMaxWidth(),
+                fill = true,
+            )
         }
         Row(
             Modifier
@@ -375,7 +337,7 @@ private fun SecurityTile(
                 .toggleable(value = general.hideInRecents, role = Role.Switch, onValueChange = onHideInRecents),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 16.dp)) {
                 Text("Hide in recent apps", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     "Blank preview in Recents, and screenshots are blocked",

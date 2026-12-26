@@ -1,5 +1,9 @@
 package app.hisaab.feature.home
 
+import app.hisaab.core.model.RecurringRule
+import app.hisaab.data.repository.RecurringRepository
+import app.hisaab.domain.recurring.RecurringSchedule
+import java.time.ZoneId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.hisaab.core.model.Money
@@ -37,6 +41,9 @@ enum class TrendMode { MONTHLY, YEARLY }
 
 data class TrendBar(val label: String, val amount: Money, val month: YearMonth?, val partial: Boolean)
 
+/** A recurring entry that will be logged soon. */
+data class Upcoming(val rule: RecurringRule, val amount: Money, val date: LocalDate)
+
 data class HomeUiState(
     val loading: Boolean = true,
     val today: LocalDate = LocalDate.MIN,
@@ -45,6 +52,11 @@ data class HomeUiState(
     /** Spending last month up to the same day; null when there are no records for last month. */
     val lastMonthSoFar: Money? = null,
     val lastMonth: PeriodSummary? = null,
+    /** Running total per day, up to today. */
+    val pace: List<Long> = emptyList(),
+    /** Running total for each day of last month; empty when there are no records for it. */
+    val lastPace: List<Long> = emptyList(),
+    val upcoming: List<Upcoming> = emptyList(),
     val breakdown: List<CategorySpend> = emptyList(),
     val trendMode: TrendMode = TrendMode.MONTHLY,
     val trend: List<TrendBar> = emptyList(),
@@ -61,6 +73,7 @@ class HomeViewModel @Inject constructor(
     analytics: AnalyticsSource,
     transactions: TransactionRepository,
     reminders: ReminderRepository,
+    recurring: RecurringRepository,
     private val incomeActions: IncomeReminderActions,
     private val clock: Clock,
 ) : ViewModel() {
@@ -88,7 +101,8 @@ class HomeViewModel @Inject constructor(
         transactions.observeUnverifiedCount(),
         trendMode,
         reminder,
-    ) { snap, unverified, mode, reminderState ->
+        recurring.observeRules(),
+    ) { snap, unverified, mode, reminderState, rules ->
         val l = snap.ledger
         val month = l.currentMonth
         val last = l.lastCompletedMonth
@@ -107,6 +121,9 @@ class HomeViewModel @Inject constructor(
             summary = l.summary(month),
             lastMonthSoFar = if (hasLastMonth) l.samePointLastMonth() else null,
             lastMonth = if (hasLastMonth) l.summary(last) else null,
+            pace = runningTotal(l.daily(month).take(l.today.dayOfMonth)),
+            lastPace = if (hasLastMonth) runningTotal(l.daily(last)) else emptyList(),
+            upcoming = upcoming(rules, l.today, clock.zone),
             breakdown = l.categorySpend(MonthRange.single(month)),
             trendMode = mode,
             trend = trend,
@@ -121,5 +138,17 @@ class HomeViewModel @Inject constructor(
     companion object {
         const val RECENT = 5
         const val MONTHS = 6
+        private const val UPCOMING = 3
+        private const val UPCOMING_DAYS = 14L
+
+        private fun runningTotal(days: List<Money>): List<Long> = days.runningFold(0L) { sum, d -> sum + d.minor }.drop(1)
+
+        /** The next few entries due within two weeks, soonest first. */
+        internal fun upcoming(rules: List<RecurringRule>, today: LocalDate, zone: ZoneId): List<Upcoming> =
+            rules.mapNotNull { rule ->
+                val date = RecurringSchedule.nextDue(rule, zone)?.toLocalDate() ?: return@mapNotNull null
+                val amount = rule.amountFor(YearMonth.from(date)) ?: return@mapNotNull null
+                Upcoming(rule, amount, date).takeIf { !date.isBefore(today) && !date.isAfter(today.plusDays(UPCOMING_DAYS)) }
+            }.sortedBy { it.date }.take(UPCOMING)
     }
 }

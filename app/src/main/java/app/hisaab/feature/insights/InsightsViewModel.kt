@@ -65,6 +65,7 @@ data class InsightsUiState(
     val history: List<PeriodSummary> = emptyList(),
     val historyAverage: Money? = null,
     val comparison: CategoryComparison = CategoryComparison(emptyList(), emptyList(), emptyList()),
+    val today: java.time.LocalDate = java.time.LocalDate.MIN,
     val dailyMonth: YearMonth = YearMonth.of(2000, 1),
     val daily: List<Money> = emptyList(),
     val dailyAverage: Money? = null,
@@ -111,6 +112,7 @@ class InsightsViewModel @Inject constructor(analytics: AnalyticsSource) : ViewMo
                 Money(app.hisaab.domain.analytics.IntMath.divRound(cs.sumOf { it.netSpent.minor }, cs.size.toLong()))
             },
             comparison = CategoryComparison(top, perMonth, other),
+            today = l.today,
             dailyMonth = dailyMonth,
             daily = l.daily(dailyMonth),
             dailyAverage = l.averageDaily(dailyMonth),

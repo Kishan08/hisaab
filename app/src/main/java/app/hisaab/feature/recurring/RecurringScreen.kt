@@ -1,5 +1,9 @@
 package app.hisaab.feature.recurring
 
+import app.hisaab.core.designsystem.component.AddFab
+import app.hisaab.core.designsystem.component.cardItems
+import app.hisaab.core.designsystem.component.CardSlice
+import app.hisaab.core.designsystem.component.HeroTile
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -105,11 +109,7 @@ fun RecurringScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: Recur
         contentWindowInsets = WindowInsets(0),
         topBar = { HisaabTopBar("Recurring", onBack) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { onEdit(0) },
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("New recurring") },
-            )
+            AddFab("New recurring", onClick = { onEdit(0) })
         },
     ) { padding ->
         val list = rows ?: return@Scaffold
@@ -129,7 +129,7 @@ fun RecurringScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: Recur
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
             listOf("Expenses" to expenses, "Income" to incomes).filter { it.second.isNotEmpty() }.forEach { (title, section) ->
                 item(key = title) { SectionLabel(title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp)) }
-                items(section, key = { it.rule.id }) { r ->
+                cardItems(section, key = { it.rule.id }) { r ->
                     RecurringRuleRow(r, month, onPause = { viewModel.setPaused(r.rule.id, !r.rule.isPaused) }) { onEdit(r.rule.id) }
                 }
             }
@@ -141,7 +141,7 @@ fun RecurringScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: Recur
 private fun RecurringRuleRow(row: RecurringRow, month: YearMonth, onPause: () -> Unit, onClick: () -> Unit) {
     val rule = row.rule
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -152,7 +152,7 @@ private fun RecurringRuleRow(row: RecurringRow, month: YearMonth, onPause: () ->
                 row.status,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

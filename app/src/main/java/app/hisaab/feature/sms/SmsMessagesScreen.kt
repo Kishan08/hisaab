@@ -24,11 +24,11 @@ import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import app.hisaab.core.designsystem.component.HisaabChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import app.hisaab.core.designsystem.component.HisaabTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -152,7 +152,7 @@ class SmsMessagesViewModel @Inject constructor(
 }
 
 /**
- * CSV of stored messages. The first three columns (sender, message, date) are what Settings › SMS › Import messages
+ * CSV of stored messages. The first three columns (sender, message, date) are what More › Bank SMS › Import messages
  * reads, so the file can be imported again; the rest describe what Hisaab made of each message.
  */
 object StoredSmsCsv {
@@ -258,7 +258,7 @@ fun SmsMessagesScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     BatchStatus(batch, onDismiss = viewModel::dismissBatch)
-                    OutlinedTextField(
+                    HisaabTextField(
                         value = ui.query,
                         onValueChange = viewModel::setQuery,
                         label = { Text("Search text or sender") },
@@ -267,7 +267,7 @@ fun SmsMessagesScreen(
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmsFilter.entries.forEach { f ->
-                            FilterChip(selected = ui.filter == f, onClick = { viewModel.setFilter(f) }, label = { Text(f.label) })
+                            HisaabChip(selected = ui.filter == f, onClick = { viewModel.setFilter(f) }, label = { Text(f.label) })
                         }
                     }
                 }
