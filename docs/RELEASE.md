@@ -74,8 +74,8 @@ Known caveats:
   libraries, but its reviewers may ask about native code.
 - Line endings: build from a checkout with LF endings (`git config core.autocrlf false`), or text resources
   may differ.
-- Add `distributionSha256Sum` to `gradle/wrapper/gradle-wrapper.properties` once the repository is public. The
-  checksum is published at https://gradle.org/release-checksums/.
+- `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties` has to change with the Gradle version. The
+  checksums are published at https://gradle.org/release-checksums/.
 
 ## 4. F-Droid
 

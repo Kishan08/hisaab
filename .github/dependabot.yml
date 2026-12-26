@@ -8,6 +8,15 @@ updates:
     cooldown:
       default-days: 7
     groups:
+      # These have to match each other, and big jumps need work by hand. Kept apart so they don't block the rest.
+      build-tools:
+        patterns:
+          - 'gradle*'
+          - 'com.android.*'
+          - 'org.jetbrains.kotlin.*'
+          - 'org.jetbrains.kotlin:*'
+          - 'com.google.devtools.ksp*'
+          - 'com.google.dagger*'
       libraries:
         patterns: ['*']
     ignore:
