@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: monthly
+    # Wait before suggesting a new release, in case it's withdrawn or malicious. Security fixes don't wait.
+    cooldown:
+      default-days: 7
+    groups:
+      libraries:
+        patterns: ['*']
+    ignore:
+      # Tests only, held back on purpose: see onnxruntimeJvm in gradle/libs.versions.toml.
+      - dependency-name: com.microsoft.onnxruntime:onnxruntime
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']

@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Hisaab doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Don't include real bank SMS text, account numbers, amounts, names or backup files. Replace them with made-up ones, and check your screenshots too.
+
+        For a security problem, please [report it privately](https://github.com/Kishan08/hisaab/security/advisories/new) instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Hisaab version
+      placeholder: 0.6.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where did you install it from?
+      options:
+        - GitHub
+        - F-Droid
+        - Built it myself
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private details
+      options:
+        - label: I've removed real SMS text, account numbers and other private details.
+          required: true
