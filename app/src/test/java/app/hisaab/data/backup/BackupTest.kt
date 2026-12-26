@@ -68,7 +68,8 @@ class BackupTest : DbTest() {
         seedSource(sourcePrefs)
         val backup = BackupManager(db, sourcePrefs, clock).create()
         val bytes = BackupCodec.encode(backup, "correct horse".toCharArray())
-        assertFalse("protected file must not contain plain text", bytes.toString(Charsets.UTF_8).contains("HDFC"))
+        // The space matters: Base64 has none, but random Base64 does spell out short words like "HDFC" now and then.
+        assertFalse("protected file must not contain plain text", bytes.toString(Charsets.UTF_8).contains("HDFC Savings"))
 
         val target = freshDb()
         try {
