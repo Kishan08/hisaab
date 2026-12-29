@@ -88,7 +88,7 @@ fun CategoryEditorScreen(onDone: () -> Unit, viewModel: CategoryEditorViewModel 
         null -> Unit
         DeletePrompt.Confirm -> ConfirmDialog(
             title = "Delete \"${ui.original?.name}\"?",
-            message = "No transactions use it. Merchant rules that point to it are removed too.",
+            message = "No transactions use it. Merchant rules that point to it are removed too" + if (ui.budgetId != null) ", and so is its budget." else ".",
             confirmLabel = "Delete",
             destructive = true,
             onConfirm = { viewModel.delete() },
@@ -103,6 +103,7 @@ fun CategoryEditorScreen(onDone: () -> Unit, viewModel: CategoryEditorViewModel 
         is DeletePrompt.Reassign -> ReassignDialog(
             name = ui.original?.name.orEmpty(),
             prompt = prompt,
+            hasBudget = ui.budgetId != null,
             onConfirm = { viewModel.delete(it) },
             onDismiss = viewModel::dismissDelete,
         )
@@ -203,7 +204,7 @@ private fun EditorBody(ui: CategoryEditorUiState, choices: CategoryChoices, view
 }
 
 @Composable
-private fun ReassignDialog(name: String, prompt: DeletePrompt.Reassign, onConfirm: (Long) -> Unit, onDismiss: () -> Unit) {
+private fun ReassignDialog(name: String, prompt: DeletePrompt.Reassign, hasBudget: Boolean, onConfirm: (Long) -> Unit, onDismiss: () -> Unit) {
     var picked by remember { mutableStateOf<Long?>(null) }
     val n = prompt.transactionCount
     AlertDialog(
@@ -212,6 +213,7 @@ private fun ReassignDialog(name: String, prompt: DeletePrompt.Reassign, onConfir
         text = {
             Column {
                 Text("$n ${if (n == 1) "transaction uses" else "transactions use"} it. Move ${if (n == 1) "it" else "them"} to:")
+                if (hasBudget) Text("Its budget is removed, not moved.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                 LazyColumn(Modifier.heightIn(max = 320.dp).padding(top = 8.dp)) {
                     items(prompt.choices, key = { it.id }) { c -> ReassignRow(c, picked == c.id) { picked = c.id } }
                 }

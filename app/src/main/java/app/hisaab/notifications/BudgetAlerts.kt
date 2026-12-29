@@ -16,6 +16,9 @@ import javax.inject.Singleton
 fun interface BudgetNotifier {
     /** [categoryName] is null for the overall budget. */
     fun budgetReached(status: BudgetStatus, categoryName: String?)
+
+    /** Takes down the budget's notification, if it's still showing. */
+    fun cancelBudget(budgetId: Long) {}
 }
 
 /** Announces each budget at 80% and at 100%, once a month each. Call after anything that can add to this month's spending. */
@@ -40,6 +43,9 @@ class BudgetAlerts @Inject constructor(
             if (isNew && announce) notifier.budgetReached(s, s.budget.categoryId?.let(snap::name))
         }
     }
+
+    /** Call when a limit is changed or removed: what was announced no longer applies. */
+    fun clear(budgetId: Long) = notifier.cancelBudget(budgetId)
 
     /** For screens: the check finishes even if the screen closes straight after saving. */
     fun checkSoon() {

@@ -256,9 +256,9 @@ fun HisaabAppShell(
                     )
                 }
                 page<BudgetsRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.BUDGETS })) {
-                BudgetsScreen(onBack = { navController.popBackStack() })
-            }
-            page<RecurringRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.RECURRING })) {
+                    BudgetsScreen(onBack = { navController.popBackStack() })
+                }
+                page<RecurringRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.RECURRING })) {
                     RecurringScreen(
                         onBack = { navController.popBackStack() },
                         onEdit = { navController.navigate(RecurringEditorRoute(id = it)) },

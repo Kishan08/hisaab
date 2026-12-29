@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import app.hisaab.core.designsystem.theme.CategoryTone
 import app.hisaab.core.model.Category
 import app.hisaab.core.model.CategoryKind
+import app.hisaab.data.repository.BudgetRepository
 import app.hisaab.domain.repository.CategoryRepository
 import app.hisaab.domain.repository.DuplicateNameException
 import app.hisaab.domain.repository.InUseException
+import app.hisaab.notifications.BudgetAlerts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import app.hisaab.core.ui.SnapshotValue
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +44,8 @@ data class CategoryEditorUiState(
     val form: CategoryForm = CategoryForm(),
     val nameError: String? = null,
     val deletePrompt: DeletePrompt? = null,
+    /** Its budget, which is removed with it. Looked up when deleting. */
+    val budgetId: Long? = null,
     val message: String? = null,
     val done: Boolean = false,
 ) {
@@ -59,6 +63,8 @@ data class CategoryChoices(
 class CategoryEditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val repo: CategoryRepository,
+    private val budgets: BudgetRepository,
+    private val budgetAlerts: BudgetAlerts,
 ) : ViewModel() {
 
     private val id: Long = savedState.get<Long>("id") ?: 0L
@@ -155,7 +161,8 @@ class CategoryEditorViewModel @Inject constructor(
                     )
                 }
             }
-            local.update { it.copy(deletePrompt = prompt) }
+            val budget = budgets.observeAll().first().firstOrNull { it.categoryId == original.id }
+            local.update { it.copy(deletePrompt = prompt, budgetId = budget?.id) }
         }
     }
 
@@ -165,6 +172,7 @@ class CategoryEditorViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 if (replacementId == null) repo.delete(original.id) else repo.reassignAndDelete(original.id, replacementId)
+                state.budgetId?.let(budgetAlerts::clear)
                 local.update { it.copy(done = true) }
             } catch (e: InUseException) {
                 local.update { it.copy(message = e.message) }

@@ -78,6 +78,7 @@ class TransactionEditorViewModelTest : DbTest() {
     private val context: android.content.Context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext()
     private val image = android.net.Uri.parse("content://gallery/1")
     private var draft: ReceiptDraft? = null
+    private val announced = java.util.concurrent.CopyOnWriteArrayList<Int>()
     private var reader = ReceiptReader { uri, _ -> draft?.takeIf { uri == image }?.let { ScannedReceipt(it, null) } }
 
     private fun vm(type: String = "EXPENSE", id: Long = 0, groupId: Long = 0, shared: Boolean = false): TransactionEditorViewModel {
@@ -87,7 +88,7 @@ class TransactionEditorViewModelTest : DbTest() {
             txns, RoomCategoryRepository(db, clock), accounts, rules, app.hisaab.data.repository.RoomTxnGroupRepository(db, clock), clock,
             reader,
             SharedReceipt(photos).apply { if (shared) offer(image) },
-            budgetAlerts(),
+            budgetAlerts { s, _ -> announced += s.pct },
         )
         opened += vm
         collectors.launch { vm.state.collect {} }
@@ -127,6 +128,16 @@ class TransactionEditorViewModelTest : DbTest() {
         assertEquals(DefaultSeed.FOOD, saved.categoryId)
         assertEquals(TxnSource.MANUAL, saved.source)
         assertEquals(TxnStatus.VERIFIED, saved.status)
+    }
+
+    @Test fun `saving checks the budgets`() {
+        runBlocking { app.hisaab.data.repository.BudgetRepository(db).set(DefaultSeed.FOOD, Money(500_00)) }
+        val vm = vm()
+        vm.setAmount("450")
+        vm.setCategory(DefaultSeed.FOOD)
+        vm.save()
+        waitFor { announced.isNotEmpty() }
+        assertEquals(listOf(90), announced.toList())
     }
 
     private val paid = ReceiptDraft(

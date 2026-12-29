@@ -124,11 +124,16 @@ class BudgetsViewModel @Inject constructor(
 
     /** The screen shows straight away where a new limit stands, so it isn't announced as well. */
     fun save(categoryId: Long?, limit: Money) = viewModelScope.launch {
+        val old = state.value.status(categoryId)
         budgets.set(categoryId, limit)
+        old?.let { alerts.clear(it.budget.id) }
         alerts.check(notify = false)
     }
 
-    fun remove(status: BudgetStatus) = viewModelScope.launch { budgets.remove(status.budget.id) }
+    fun remove(status: BudgetStatus) = viewModelScope.launch {
+        budgets.remove(status.budget.id)
+        alerts.clear(status.budget.id)
+    }
 }
 
 /** Stands for the overall budget in saved state, where null means no sheet is open. Category ids start at 1. */

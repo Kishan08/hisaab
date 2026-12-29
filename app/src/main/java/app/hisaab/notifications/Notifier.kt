@@ -255,8 +255,10 @@ class Notifier @Inject constructor(
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicVersion(CHANNEL_BUDGET, "Budget update"))
         // Tagged, so a budget's id can't clash with a transaction's.
-        post(status.budget.id.toInt(), builder, tag = "budget")
+        post(status.budget.id.toInt(), builder, tag = BUDGET_TAG)
     }
+
+    override fun cancelBudget(budgetId: Long) = NotificationManagerCompat.from(context).cancel(BUDGET_TAG, budgetId.toInt())
 
     fun cancel(transactionId: Long) = NotificationManagerCompat.from(context).cancel(notificationId(transactionId))
 
@@ -293,6 +295,7 @@ class Notifier @Inject constructor(
         const val REPORT_ID = 3
         private const val RECURRING_ID = 4
         private const val BUDGET_ID = 5
+        private const val BUDGET_TAG = "budget"
         private const val MAX_SEPARATE_LOGGED = 3
         private const val ACTION_SLOTS = 8
         fun notificationId(transactionId: Long) = (1_000 + transactionId * 2).toInt()

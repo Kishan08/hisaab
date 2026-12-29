@@ -39,8 +39,9 @@ class SmsReceiver : HiltBroadcastReceiver() {
         launchAsync(scope) {
             if (!prefs.general.first().smsMonitoring) return@launchAsync
             // One message failing must not drop the others in the same broadcast.
-            messages.forEach { m -> runCatching { processor.process(m, SmsOrigin.LIVE) }.onFailure { logFailure("SMS", it) } }
-            budgetAlerts.check()
+            val results = messages.map { m -> runCatching { processor.process(m, SmsOrigin.LIVE) }.onFailure { logFailure("SMS", it) }.getOrNull() }
+            // Most SMS aren't payments, and a check reads every transaction.
+            if (results.any { it is ProcessResult.Saved }) budgetAlerts.check()
         }
     }
 }
