@@ -1,0 +1,4 @@
+• Budgets: set a monthly limit for all spending or for a category
+• See what's left this month on Home, and about how much that is per day
+• Get an alert at 80% and when a limit is reached; turn alerts off in Settings
+• Backups now include your budgets

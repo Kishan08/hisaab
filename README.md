@@ -27,7 +27,7 @@ All figures and shop names are sample data.
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_scan.png" width="24%" alt="A scanned bill filled in as an expense">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_report.png" width="24%" alt="Monthly report">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_more.png" width="24%" alt="The More sheet">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_budgets.png" width="24%" alt="Budgets: what is left this month, overall and by category">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8_dark.png" width="24%" alt="Home in the dark theme">
 </p>
 
