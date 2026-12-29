@@ -47,6 +47,7 @@ class UserPreferencesRepository @Inject constructor(
             lockTimeoutSeconds = (p[LOCK_TIMEOUT] ?: d.lockTimeoutSeconds).coerceAtLeast(0),
             lastInboxScanMillis = p[LAST_INBOX_SCAN],
             hideInRecents = p[HIDE_IN_RECENTS] ?: d.hideInRecents,
+            budgetAlerts = p[BUDGET_ALERTS] ?: d.budgetAlerts,
         )
     }.distinctUntilChanged()
 
@@ -56,6 +57,8 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setOnboardingDone(done: Boolean) = dataStore.edit { it[ONBOARDING_DONE] = done }
     suspend fun setSmsMonitoring(enabled: Boolean) = dataStore.edit { it[SMS_MONITORING] = enabled }
     suspend fun setNotificationsEnabled(enabled: Boolean) = dataStore.edit { it[NOTIFICATIONS] = enabled }
+
+    suspend fun setBudgetAlerts(enabled: Boolean) = dataStore.edit { it[BUDGET_ALERTS] = enabled }
 
     suspend fun setReminder(day: Int, minuteOfDay: Int) {
         require(day in 1..28) { "Reminder day must be 1–28 so it exists in every month" }
@@ -88,5 +91,6 @@ class UserPreferencesRepository @Inject constructor(
         val LOCK_TIMEOUT = intPreferencesKey("lock_timeout_seconds")
         val LAST_INBOX_SCAN = longPreferencesKey("last_inbox_scan")
         val HIDE_IN_RECENTS = booleanPreferencesKey("hide_in_recents")
+        val BUDGET_ALERTS = booleanPreferencesKey("budget_alerts")
     }
 }

@@ -1,5 +1,18 @@
 package app.hisaab.data
 
+import app.hisaab.data.preferences.UserPreferencesRepository
+import app.hisaab.data.repository.BudgetRepository
+import app.hisaab.data.repository.RoomAccountRepository
+import app.hisaab.data.repository.RoomCategoryRepository
+import app.hisaab.data.repository.RoomTransactionRepository
+import app.hisaab.data.repository.RoomTxnGroupRepository
+import app.hisaab.domain.analytics.AnalyticsSource
+import app.hisaab.notifications.BudgetAlerts
+import app.hisaab.notifications.BudgetNotifier
+import app.hisaab.testing.InMemoryDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -31,6 +44,18 @@ abstract class DbTest {
     }
 
     @After fun closeDb() = db.close()
+
+    /** Budget alerts on this database; [notifier] gets each budget announced. */
+    protected fun budgetAlerts(
+        prefs: UserPreferencesRepository = UserPreferencesRepository(InMemoryDataStore()),
+        clock: Clock = this.clock,
+        notifier: BudgetNotifier = BudgetNotifier { _, _ -> },
+    ) = BudgetAlerts(
+        AnalyticsSource(
+            RoomTransactionRepository(db, clock), RoomCategoryRepository(db, clock), RoomAccountRepository(db, clock), RoomTxnGroupRepository(db, clock), clock,
+        ),
+        BudgetRepository(db), prefs, notifier, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+    )
 
     protected fun expense(
         amount: Long = 48_600,

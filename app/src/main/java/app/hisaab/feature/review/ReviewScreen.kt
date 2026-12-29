@@ -64,6 +64,7 @@ class ReviewViewModel @Inject constructor(
     private val transactions: TransactionRepository,
     private val recurring: app.hisaab.data.repository.RecurringRepository,
     private val notifier: app.hisaab.notifications.Notifier,
+    private val budgetAlerts: app.hisaab.notifications.BudgetAlerts,
     categories: CategoryRepository,
     accounts: AccountRepository,
     clock: Clock,
@@ -76,7 +77,10 @@ class ReviewViewModel @Inject constructor(
         ReviewUiState(false, items, Lookups.of(cats, accts), LocalDate.now(clock))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewUiState(today = LocalDate.now(clock)))
 
-    fun confirm(id: Long) = viewModelScope.launch { transactions.confirm(id) }
+    fun confirm(id: Long) = viewModelScope.launch {
+        transactions.confirm(id)
+        budgetAlerts.checkSoon()
+    }
     fun ignore(id: Long) = viewModelScope.launch { transactions.ignore(id) }
     fun merge(id: Long) = viewModelScope.launch {
         recurring.mergeDuplicate(id)?.let(notifier::cancel)
@@ -85,11 +89,13 @@ class ReviewViewModel @Inject constructor(
     fun keepBoth(id: Long) = viewModelScope.launch {
         recurring.keepBoth(id)
         notifier.cancel(id)
+        budgetAlerts.checkSoon()
     }
 
     /** Possible duplicates are left for the user to merge or keep, so one payment isn't counted twice by accident. */
     fun confirmAll() = viewModelScope.launch {
         state.value.items.filterNot { it.isPendingDuplicate }.forEach { transactions.confirm(it.id) }
+        budgetAlerts.checkSoon()
     }
 }
 

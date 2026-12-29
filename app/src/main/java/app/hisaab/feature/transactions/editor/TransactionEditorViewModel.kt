@@ -1,5 +1,6 @@
 package app.hisaab.feature.transactions.editor
 
+import app.hisaab.notifications.BudgetAlerts
 import android.database.sqlite.SQLiteConstraintException
 import android.graphics.Bitmap
 import android.net.Uri
@@ -111,6 +112,7 @@ class TransactionEditorViewModel @Inject constructor(
     private val clock: Clock,
     private val receipts: ReceiptReader,
     sharedReceipt: SharedReceipt,
+    private val budgetAlerts: BudgetAlerts,
 ) : ViewModel() {
 
     private val editId: Long = savedState.get<Long>("id") ?: 0L
@@ -353,6 +355,7 @@ class TransactionEditorViewModel @Inject constructor(
                 } catch (_: SQLiteConstraintException) {
                     transactions.update(filled) // Another entry already has that reference.
                 }
+                budgetAlerts.checkSoon()
                 editor.update { it.copy(saving = false, done = true) }
             } catch (ex: InvalidTransactionException) {
                 editor.update { it.copy(saving = false, message = describe(ex.errors)) }
@@ -534,6 +537,7 @@ class TransactionEditorViewModel @Inject constructor(
                 val txn = form.toTransaction(clock.zone, e.original)
                 if (e.original != null) transactions.update(txn) else add(txn, refFor(e))
                 learnIfCorrected(form, e.suggestedCategoryId)
+                budgetAlerts.checkSoon()
                 editor.update { it.copy(saving = false, done = true) }
             } catch (ex: InvalidTransactionException) {
                 editor.update { it.copy(saving = false, message = describe(ex.errors)) }

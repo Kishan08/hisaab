@@ -1,5 +1,6 @@
 package app.hisaab.sms
 
+import app.hisaab.notifications.BudgetAlerts
 import app.hisaab.di.HiltBroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -22,6 +23,7 @@ import javax.inject.Inject
 class SmsReceiver : HiltBroadcastReceiver() {
     @Inject lateinit var processor: SmsProcessor
     @Inject lateinit var prefs: UserPreferencesRepository
+    @Inject lateinit var budgetAlerts: BudgetAlerts
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -38,6 +40,7 @@ class SmsReceiver : HiltBroadcastReceiver() {
             if (!prefs.general.first().smsMonitoring) return@launchAsync
             // One message failing must not drop the others in the same broadcast.
             messages.forEach { m -> runCatching { processor.process(m, SmsOrigin.LIVE) }.onFailure { logFailure("SMS", it) } }
+            budgetAlerts.check()
         }
     }
 }

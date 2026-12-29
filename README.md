@@ -10,6 +10,7 @@ internet permission, no ads and no analytics.
   in the encrypted database. OTPs, offers and personal messages are never kept. The inbox is never changed.
 - **Receipts:** a photo, image or shared payment screenshot can fill in an expense and its items, each with its own category. It's read on the
   phone by a bundled model, and the image isn't kept.
+- **Budgets:** optional monthly limits, for all spending and per category, with an alert at 80% and when a limit is reached.
 - **Storage:** an encrypted SQLCipher database whose key is protected by Android Keystore.
 - **Backups:** files you save yourself, optionally password-protected. See [docs/BACKUP_FORMAT.md](docs/BACKUP_FORMAT.md).
 

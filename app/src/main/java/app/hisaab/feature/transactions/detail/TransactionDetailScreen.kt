@@ -93,6 +93,7 @@ class TransactionDetailViewModel @Inject constructor(
     db: app.hisaab.data.database.HisaabDatabase,
     private val recurring: app.hisaab.data.repository.RecurringRepository,
     private val notifier: app.hisaab.notifications.Notifier,
+    private val budgetAlerts: app.hisaab.notifications.BudgetAlerts,
 ) : ViewModel() {
     private val id: Long = savedState.get<Long>("id") ?: 0L
     private val deleted = MutableStateFlow(false)
@@ -112,10 +113,17 @@ class TransactionDetailViewModel @Inject constructor(
         DetailUiState(false, t, Lookups.of(cats, accts), LocalDate.now(clock), deleted = gone || t == null, smsText = text)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState())
 
-    fun confirm() = viewModelScope.launch { transactions.confirm(id) }
+    fun confirm() = viewModelScope.launch {
+        transactions.confirm(id)
+        budgetAlerts.checkSoon()
+    }
     fun ignore() = viewModelScope.launch { transactions.ignore(id) }
     fun merge() = viewModelScope.launch { resolved(recurring.mergeDuplicate(id)) }
-    fun keepBoth() = viewModelScope.launch { recurring.keepBoth(id); resolved(null) }
+    fun keepBoth() = viewModelScope.launch {
+        recurring.keepBoth(id)
+        resolved(null)
+        budgetAlerts.checkSoon()
+    }
 
     /** Clears the duplicate's notification and the kept row's, whose Skip button no longer applies. */
     private fun resolved(keptId: Long?) {

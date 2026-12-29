@@ -51,14 +51,16 @@ data class Backup(
     val groups: List<BackupGroup> = emptyList(),
     /** Version 3. Missing in older files. */
     val recurring: List<BackupRecurringRule> = emptyList(),
+    /** Version 5. Missing in older files. */
+    val budgets: List<BackupBudget> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "hisaab-backup"
         /**
          * 2 adds groups (transactions' groupId). 3 adds recurring rules, transactions' recurring link and the
-         * categories' investment flag. 4 adds the items of a bill. Older files still restore.
+         * categories' investment flag. 4 adds the items of a bill. 5 adds budgets. Older files still restore.
          */
-        const val VERSION = 4
+        const val VERSION = 5
     }
 }
 
@@ -70,6 +72,8 @@ data class BackupPreferences(
     val notificationsEnabled: Boolean,
     val reminderDay: Int,
     val reminderMinuteOfDay: Int,
+    /** Version 5. Null in older files, which leave the setting on the phone alone. */
+    val budgetAlerts: Boolean? = null,
 )
 
 @Serializable
@@ -174,6 +178,10 @@ data class BackupRecurringRule(
     val updatedAt: Long,
     val amounts: Map<String, Long>,
 )
+
+/** Version 5. [categoryId] null is the overall budget. */
+@Serializable
+data class BackupBudget(val categoryId: Long? = null, val limitMinor: Long)
 
 @Serializable
 data class BackupGroup(
@@ -407,6 +415,9 @@ object BackupValidator {
             t.recurringRuleId?.let { if (it !in ruleIds) fail("A transaction points to a missing recurring entry") }
             if (t.recurringMonth != null && runCatching { YearMonth.parse(t.recurringMonth) }.isFailure) fail("A transaction has an invalid month")
         }
+        if (b.budgets.any { it.limitMinor <= 0 }) fail("A budget has an amount of zero or less")
+        if (b.budgets.any { it.categoryId != null && cats[it.categoryId]?.kind != CategoryKind.EXPENSE }) fail("A budget points to a missing category")
+        if (b.budgets.distinctBy { it.categoryId }.size != b.budgets.size) fail("Two budgets are for the same category")
         b.merchantRules.forEach { if (it.categoryId !in cats) fail("A merchant rule points to a missing category") }
         b.parserRules.forEach { r ->
             if (runCatching { Regex(r.senderRegex); Regex(r.bodyRegex) }.isFailure) fail("Custom rule \"${r.name}\" has an invalid pattern")

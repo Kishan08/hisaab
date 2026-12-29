@@ -1,5 +1,6 @@
 package app.hisaab.feature.settings
 
+import app.hisaab.notifications.BudgetAlerts
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,6 +84,7 @@ class BackupViewModel @Inject constructor(
     private val manager: BackupManager,
     private val files: BackupFiles,
     private val scheduler: MonthlyScheduler,
+    private val budgetAlerts: BudgetAlerts,
 ) : ViewModel() {
     private val _state = MutableStateFlow(BackupUiState())
     val state: StateFlow<BackupUiState> = _state.asStateFlow()
@@ -135,6 +137,7 @@ class BackupViewModel @Inject constructor(
                 .onSuccess { r ->
                     _state.update { it.copy(busy = false, pending = null, result = r) }
                     runCatching { scheduler.schedule() }
+                    runCatching { budgetAlerts.check(notify = false) }
                 }
                 .onFailure {
                     _state.update { it.copy(busy = false, pending = null) }

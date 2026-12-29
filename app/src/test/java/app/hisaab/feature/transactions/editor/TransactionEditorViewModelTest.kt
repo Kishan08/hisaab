@@ -87,6 +87,7 @@ class TransactionEditorViewModelTest : DbTest() {
             txns, RoomCategoryRepository(db, clock), accounts, rules, app.hisaab.data.repository.RoomTxnGroupRepository(db, clock), clock,
             reader,
             SharedReceipt(photos).apply { if (shared) offer(image) },
+            budgetAlerts(),
         )
         opened += vm
         collectors.launch { vm.state.collect {} }

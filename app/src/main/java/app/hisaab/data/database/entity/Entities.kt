@@ -298,3 +298,19 @@ data class RecurringAmountEntity(
     @ColumnInfo(name = "from_month") val fromMonth: String,
     @ColumnInfo(name = "amount_minor") val amountMinor: Long,
 )
+
+/** A monthly spending limit (Added in v7). See [app.hisaab.domain.budgets.Budget]. */
+@Entity(
+    tableName = "budgets",
+    foreignKeys = [ForeignKey(CategoryEntity::class, ["id"], ["category_id"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["category_id"], unique = true)],
+)
+data class BudgetEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** Null is the overall budget. */
+    @ColumnInfo(name = "category_id") val categoryId: Long?,
+    @ColumnInfo(name = "limit_minor") val limitMinor: Long,
+    /** The last month ("yyyy-MM") and level (80 or 100) already announced. */
+    @ColumnInfo(name = "alert_month") val alertMonth: String? = null,
+    @ColumnInfo(name = "alert_level") val alertLevel: Int = 0,
+)

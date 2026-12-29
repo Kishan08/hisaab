@@ -1,5 +1,6 @@
 package app.hisaab.data.backup
 
+import app.hisaab.data.database.entity.BudgetEntity
 import app.hisaab.core.model.Institutions
 import app.hisaab.core.model.TxnType
 import androidx.room.withTransaction
@@ -57,7 +58,7 @@ class BackupManager @Inject constructor(
             Backup(
                 createdAtMillis = clock.millis(),
                 appVersion = BuildConfig.VERSION_NAME,
-                preferences = BackupPreferences(a.themeMode, a.dynamicColor, g.currency, g.notificationsEnabled, g.reminderDay, g.reminderMinuteOfDay),
+                preferences = BackupPreferences(a.themeMode, a.dynamicColor, g.currency, g.notificationsEnabled, g.reminderDay, g.reminderMinuteOfDay, g.budgetAlerts),
                 accounts = dao.accounts().map { it.toBackup() },
                 categories = dao.categories().map { it.toBackup() },
                 transactions = dao.lines().groupBy { it.transactionId }.let { lines ->
@@ -68,6 +69,7 @@ class BackupManager @Inject constructor(
                     val amounts = r.allAmounts().groupBy { it.ruleId }
                     r.allRules().map { it.toBackup(amounts[it.id].orEmpty()) }
                 },
+                budgets = db.budgetDao().all().map { BackupBudget(it.categoryId, it.limitMinor) },
                 merchantRules = dao.merchantRules().map {
                     BackupMerchantRule(it.pattern, it.matchType, it.categoryId, it.displayName, it.origin, it.priority, it.hitCount, it.updatedAt)
                 },
@@ -92,6 +94,7 @@ class BackupManager @Inject constructor(
         prefs.setCurrency(p.currency)
         prefs.setNotificationsEnabled(p.notificationsEnabled)
         prefs.setReminder(p.reminderDay, p.reminderMinuteOfDay)
+        p.budgetAlerts?.let { prefs.setBudgetAlerts(it) }
         return result
     }
 
@@ -156,6 +159,12 @@ class BackupManager @Inject constructor(
                     r.amounts.forEach { (month, minor) -> recurringDao.upsertAmount(RecurringAmountEntity(ruleId = id, fromMonth = month, amountMinor = minor)) }
                     id
                 }
+        }
+
+        // Budgets: a limit already on the phone wins.
+        b.budgets.forEach { budget ->
+            val category = budget.categoryId?.let(catMap::getValue)
+            if (db.budgetDao().find(category) == null) db.budgetDao().insert(BudgetEntity(categoryId = category, limitMinor = budget.limitMinor))
         }
 
         // Transactions, skipping ones already on the phone.

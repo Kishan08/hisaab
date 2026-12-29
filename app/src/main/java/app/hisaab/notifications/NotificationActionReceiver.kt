@@ -23,6 +23,7 @@ class NotificationActionReceiver : HiltBroadcastReceiver() {
     @Inject lateinit var income: IncomeReminderActions
     @Inject lateinit var recurring: RecurringRepository
     @Inject lateinit var notifier: Notifier
+    @Inject lateinit var budgetAlerts: BudgetAlerts
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -40,6 +41,7 @@ class NotificationActionReceiver : HiltBroadcastReceiver() {
                         ACTION_SKIP_RECURRING -> recurring.skip(id)
                     }
                     notifier.cancel(id)
+                    budgetAlerts.check()
                 }
             }
             ACTION_SNOOZE_INCOME -> {

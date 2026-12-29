@@ -1,5 +1,6 @@
 package app.hisaab.sms
 
+import app.hisaab.notifications.BudgetAlerts
 import android.content.Context
 import android.net.Uri
 import app.hisaab.core.model.TxnStatus
@@ -53,6 +54,7 @@ class SmsBatchRunner @Inject constructor(
     private val processor: SmsProcessor,
     private val prefs: UserPreferencesRepository,
     private val notifier: Notifier,
+    private val budgetAlerts: BudgetAlerts,
     private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -149,6 +151,7 @@ class SmsBatchRunner @Inject constructor(
             val tally = Tally(kind)
             _state.value = try {
                 block(tally)
+                if (tally.summary.saved > 0) budgetAlerts.check(notify = false)
                 BatchState.Done(kind, tally.summary)
             } catch (e: SmsCsv.FormatException) {
                 BatchState.Failed(kind, e.message ?: "Unreadable file")

@@ -1,5 +1,10 @@
 package app.hisaab.feature.insights
 
+import app.hisaab.data.repository.BudgetRepository
+import app.hisaab.domain.budgets.BudgetCalculator
+import app.hisaab.domain.budgets.BudgetStatus
+import app.hisaab.feature.budgets.BudgetProgress
+import app.hisaab.feature.budgets.leftText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,12 +72,15 @@ data class CategoryDetailUiState(
     val transactions: List<Transaction> = emptyList(),
     val lookups: Lookups = Lookups(),
     val today: LocalDate = LocalDate.MIN,
+    /** This month only: old limits aren't kept. */
+    val budget: BudgetStatus? = null,
 )
 
 @HiltViewModel
 class CategoryDetailViewModel @Inject constructor(
     savedState: SavedStateHandle,
     analytics: AnalyticsSource,
+    budgets: BudgetRepository,
 ) : ViewModel() {
     private val id: Long = savedState.get<Long>("id") ?: 0L
     private val month = MutableStateFlow(savedState.get<String>("month")?.let { runCatching { YearMonth.parse(it) }.getOrNull() })
@@ -81,7 +89,7 @@ class CategoryDetailViewModel @Inject constructor(
         month.value = m
     }
 
-    val state: StateFlow<CategoryDetailUiState> = combine(analytics.snapshots, month) { snap, chosen ->
+    val state: StateFlow<CategoryDetailUiState> = combine(analytics.snapshots, month, budgets.observeAll()) { snap, chosen, limits ->
         val l = snap.ledger
         val m = (chosen ?: l.currentMonth).let { if (it.isAfter(l.currentMonth)) l.currentMonth else it }
         val ids = TransactionQuery.expandCategories(setOf(id), snap.lookups.categories.values.toList())
@@ -96,6 +104,7 @@ class CategoryDetailViewModel @Inject constructor(
             transactions = snap.all.filter { it.attributedMonth == m }.mapNotNull { it.within(ids) },
             lookups = snap.lookups,
             today = l.today,
+            budget = if (m == l.currentMonth) BudgetCalculator.statuses(l, limits.filter { it.categoryId == id }).firstOrNull() else null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoryDetailUiState())
 }
@@ -161,6 +170,10 @@ private fun HeaderTile(ui: CategoryDetailUiState, st: SpendStats) {
                 FigureText(money(st.amount), AmountLarge)
                 Text(countText(st.count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        ui.budget?.let {
+            Text("Budget: ${leftText(it)}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+            BudgetProgress(it)
         }
         val lines = comparisonLines(st)
         if (lines.isNotEmpty()) {

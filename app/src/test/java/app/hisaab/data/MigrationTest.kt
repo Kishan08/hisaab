@@ -171,6 +171,23 @@ class MigrationTest {
         }
     }
 
+    @Test fun `version 6 to 7 adds budgets, one per category, removed with it`() = runTest {
+        helper.createDatabase(name, 6).use { db ->
+            db.execSQL("INSERT INTO categories (id, name, kind, icon, color, is_default, is_archived, sort_order, created_at) VALUES (1, 'Food', 'EXPENSE', 'x', 'BLUE', 0, 0, 1, 1)")
+        }
+        helper.runMigrationsAndValidate(name, 7, true, *hisaabMigrations(clock)).use { db ->
+            fun count(sql: String) = db.query(sql).use { c -> c.moveToFirst(); c.getInt(0) }
+            assertEquals(1, count("SELECT COUNT(*) FROM categories"))
+            assertEquals(0, count("SELECT COUNT(*) FROM budgets"))
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("INSERT INTO budgets (category_id, limit_minor, alert_level) VALUES (1, 500000, 0)")
+            db.execSQL("INSERT OR IGNORE INTO budgets (category_id, limit_minor, alert_level) VALUES (1, 900000, 0)")
+            assertEquals(1, count("SELECT COUNT(*) FROM budgets"))
+            db.execSQL("DELETE FROM categories")
+            assertEquals(0, count("SELECT COUNT(*) FROM budgets"))
+        }
+    }
+
     /** What a pre-v5 install holds: the categories and built-in rules of that time, with the old columns. */
     private fun seedBeforeV5(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         DefaultSeed.categories.filter { it.since < DefaultSeed.CATEGORIES_V5 }.forEachIndexed { index, c ->
@@ -184,6 +201,6 @@ class MigrationTest {
     }
 
     private companion object {
-        const val LATEST = 6
+        const val LATEST = 7
     }
 }

@@ -1,5 +1,6 @@
 package app.hisaab.di
 
+import app.hisaab.notifications.BudgetNotifier
 import app.hisaab.notifications.Notifier
 import app.hisaab.sms.DetectionNotifier
 import dagger.Binds
@@ -33,4 +34,5 @@ object AppScopeModule {
 @InstallIn(SingletonComponent::class)
 abstract class NotifierModule {
     @Binds abstract fun detectionNotifier(impl: Notifier): DetectionNotifier
+    @Binds abstract fun budgetNotifier(impl: Notifier): BudgetNotifier
 }

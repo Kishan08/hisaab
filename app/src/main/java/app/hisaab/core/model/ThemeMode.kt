@@ -21,4 +21,6 @@ data class GeneralPrefs(
     val lastInboxScanMillis: Long? = null,
     /** Blank the app in Recents and block screenshots (FLAG_SECURE). */
     val hideInRecents: Boolean = false,
+    /** Notify when a budget is almost used or reached. */
+    val budgetAlerts: Boolean = true,
 )

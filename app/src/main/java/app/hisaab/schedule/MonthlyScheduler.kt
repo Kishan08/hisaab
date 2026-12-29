@@ -1,5 +1,6 @@
 package app.hisaab.schedule
 
+import app.hisaab.notifications.BudgetAlerts
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -62,6 +63,7 @@ class MonthlyTasks @Inject constructor(
     private val notifier: Notifier,
     private val scheduler: MonthlyScheduler,
     private val recurring: RecurringRepository,
+    private val budgetAlerts: BudgetAlerts,
     private val clock: Clock,
 ) {
     /**
@@ -75,6 +77,7 @@ class MonthlyTasks @Inject constructor(
             val made = reports.ensureLastMonth()
             if (made != null && notify) notifier.reportReady(made.month)
             if (notify) remindIfDue(zone)
+            budgetAlerts.check()
         } finally {
             scheduler.schedule(zone)
         }

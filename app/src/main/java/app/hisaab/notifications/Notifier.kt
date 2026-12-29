@@ -1,5 +1,6 @@
 package app.hisaab.notifications
 
+import app.hisaab.domain.budgets.BudgetStatus
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -38,7 +39,7 @@ import javax.inject.Singleton
 class Notifier @Inject constructor(
     @ApplicationContext private val context: Context,
     private val prefs: UserPreferencesRepository,
-) : DetectionNotifier {
+) : DetectionNotifier, BudgetNotifier {
 
     fun createChannels() {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -58,6 +59,9 @@ class Notifier @Inject constructor(
                 },
                 NotificationChannel(CHANNEL_RECURRING, "Recurring entries", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "An EMI, SIP, salary or other recurring entry was logged for you"
+                },
+                NotificationChannel(CHANNEL_BUDGET, "Budgets", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "A budget is almost used, or its limit is reached"
                 },
             ),
         )
@@ -231,11 +235,34 @@ class Notifier @Inject constructor(
         post(REPORT_ID, builder)
     }
 
+    /** A budget passed 80% or 100%. The later one replaces the earlier. */
+    override fun budgetReached(status: BudgetStatus, categoryName: String?) {
+        if (!canNotify()) return
+        val name = categoryName?.let { "$it budget" } ?: "Monthly budget"
+        val limit = MoneyFormat.format(status.budget.limit)
+        val title = when {
+            status.left.isNegative -> "$name over by ${MoneyFormat.format(-status.left)}"
+            status.left.isZero -> "$name used up"
+            else -> "$name ${status.pct}% used"
+        }
+        val spent = "${MoneyFormat.format(status.spent)} spent of $limit"
+        val builder = NotificationCompat.Builder(context, CHANNEL_BUDGET)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(if (status.left.isPositive) "$spent · ${MoneyFormat.format(status.left)} left this month" else "$spent this month")
+            .setContentIntent(openUri(DeepLinks.BUDGETS, BUDGET_ID))
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion(CHANNEL_BUDGET, "Budget update"))
+        // Tagged, so a budget's id can't clash with a transaction's.
+        post(status.budget.id.toInt(), builder, tag = "budget")
+    }
+
     fun cancel(transactionId: Long) = NotificationManagerCompat.from(context).cancel(notificationId(transactionId))
 
     @SuppressLint("MissingPermission") // checked in canNotify()
-    private fun post(id: Int, builder: NotificationCompat.Builder) {
-        NotificationManagerCompat.from(context).notify(id, builder.build())
+    private fun post(id: Int, builder: NotificationCompat.Builder, tag: String? = null) {
+        NotificationManagerCompat.from(context).notify(tag, id, builder.build())
     }
 
     /** Explicit intent to our own activity; there is no exported deep-link filter, so other apps can't open these. */
@@ -260,10 +287,12 @@ class Notifier @Inject constructor(
         const val CHANNEL_INCOME = "income_reminder"
         const val CHANNEL_REPORT = "monthly_report"
         const val CHANNEL_RECURRING = "recurring_logged"
+        const val CHANNEL_BUDGET = "budgets"
         private const val SCAN_ID = 1
         const val INCOME_ID = 2
         const val REPORT_ID = 3
         private const val RECURRING_ID = 4
+        private const val BUDGET_ID = 5
         private const val MAX_SEPARATE_LOGGED = 3
         private const val ACTION_SLOTS = 8
         fun notificationId(transactionId: Long) = (1_000 + transactionId * 2).toInt()

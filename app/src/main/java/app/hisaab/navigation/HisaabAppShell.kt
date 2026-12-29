@@ -1,5 +1,6 @@
 package app.hisaab.navigation
 
+import app.hisaab.feature.budgets.BudgetsScreen
 import android.content.Intent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
@@ -175,6 +176,7 @@ fun HisaabAppShell(
                         onMonth = { navController.navigate(MonthDetailRoute(it.toString())) },
                         onInsights = { navController.navigate(InsightsRoute) },
                         onRecurring = { navController.navigate(RecurringRoute) },
+                        onBudgets = { navController.navigate(BudgetsRoute) },
                     )
                 }
                 composable<TransactionsRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.TRANSACTIONS })) {
@@ -253,7 +255,10 @@ fun HisaabAppShell(
                         onOpenRecurring = { navController.navigate(RecurringEditorRoute(id = it)) },
                     )
                 }
-                page<RecurringRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.RECURRING })) {
+                page<BudgetsRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.BUDGETS })) {
+                BudgetsScreen(onBack = { navController.popBackStack() })
+            }
+            page<RecurringRoute>(deepLinks = listOf(navDeepLink { uriPattern = DeepLinks.RECURRING })) {
                     RecurringScreen(
                         onBack = { navController.popBackStack() },
                         onEdit = { navController.navigate(RecurringEditorRoute(id = it)) },

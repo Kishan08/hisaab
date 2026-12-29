@@ -8,6 +8,7 @@ import app.hisaab.core.model.CategoryKind
 import app.hisaab.core.model.RuleOrigin
 import app.hisaab.data.database.dao.AccountDao
 import app.hisaab.data.database.dao.BackupDao
+import app.hisaab.data.database.dao.BudgetDao
 import app.hisaab.data.database.dao.CategoryDao
 import app.hisaab.data.database.dao.MerchantRuleDao
 import app.hisaab.data.database.dao.ParserRuleDao
@@ -18,6 +19,7 @@ import app.hisaab.data.database.dao.SmsLogDao
 import app.hisaab.data.database.dao.TransactionDao
 import app.hisaab.data.database.dao.TxnGroupDao
 import app.hisaab.data.database.entity.AccountEntity
+import app.hisaab.data.database.entity.BudgetEntity
 import app.hisaab.data.database.entity.CategoryEntity
 import app.hisaab.data.database.entity.MerchantRuleEntity
 import app.hisaab.data.database.entity.MonthlyReportEntity
@@ -45,8 +47,9 @@ import java.time.Clock
         TxnGroupEntity::class,
         RecurringRuleEntity::class,
         RecurringAmountEntity::class,
+        BudgetEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class HisaabDatabase : RoomDatabase() {
@@ -61,6 +64,7 @@ abstract class HisaabDatabase : RoomDatabase() {
     abstract fun backupDao(): BackupDao
     abstract fun txnGroupDao(): TxnGroupDao
     abstract fun recurringDao(): RecurringDao
+    abstract fun budgetDao(): BudgetDao
 
     companion object {
         const val NAME = "hisaab.db"
@@ -242,10 +246,23 @@ object AddBillLinesMigration : Migration(5, 6) {
     }
 }
 
+/** Version 7 adds budgets. Nobody has one until they set it. */
+object AddBudgetsMigration : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `budgets` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `category_id` INTEGER, " +
+                "`limit_minor` INTEGER NOT NULL, `alert_month` TEXT, `alert_level` INTEGER NOT NULL, " +
+                "FOREIGN KEY(`category_id`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_budgets_category_id` ON `budgets` (`category_id`)")
+    }
+}
+
 fun hisaabMigrations(clock: Clock): Array<Migration> = arrayOf(
     AddBuiltInRulesMigration(clock, 1, 2),
     StoreSmsTextMigration,
     AddGroupsMigration,
     AddRecurringMigration(clock),
     AddBillLinesMigration,
+    AddBudgetsMigration,
 )

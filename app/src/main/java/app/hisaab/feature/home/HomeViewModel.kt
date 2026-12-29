@@ -1,5 +1,8 @@
 package app.hisaab.feature.home
 
+import app.hisaab.data.repository.BudgetRepository
+import app.hisaab.domain.budgets.BudgetCalculator
+import app.hisaab.domain.budgets.BudgetStatus
 import app.hisaab.core.model.RecurringRule
 import app.hisaab.data.repository.RecurringRepository
 import app.hisaab.domain.recurring.RecurringSchedule
@@ -57,6 +60,7 @@ data class HomeUiState(
     /** Running total for each day of last month; empty when there are no records for it. */
     val lastPace: List<Long> = emptyList(),
     val upcoming: List<Upcoming> = emptyList(),
+    val budgets: List<BudgetStatus> = emptyList(),
     val breakdown: List<CategorySpend> = emptyList(),
     val trendMode: TrendMode = TrendMode.MONTHLY,
     val trend: List<TrendBar> = emptyList(),
@@ -74,6 +78,7 @@ class HomeViewModel @Inject constructor(
     transactions: TransactionRepository,
     reminders: ReminderRepository,
     recurring: RecurringRepository,
+    budgets: BudgetRepository,
     private val incomeActions: IncomeReminderActions,
     private val clock: Clock,
 ) : ViewModel() {
@@ -101,8 +106,9 @@ class HomeViewModel @Inject constructor(
         transactions.observeUnverifiedCount(),
         trendMode,
         reminder,
-        recurring.observeRules(),
-    ) { snap, unverified, mode, reminderState, rules ->
+        // One flow for both: combine takes at most five.
+        combine(recurring.observeRules(), budgets.observeAll(), ::Pair),
+    ) { snap, unverified, mode, reminderState, (rules, limits) ->
         val l = snap.ledger
         val month = l.currentMonth
         val last = l.lastCompletedMonth
@@ -124,6 +130,7 @@ class HomeViewModel @Inject constructor(
             pace = runningTotal(l.daily(month).take(l.today.dayOfMonth)),
             lastPace = if (hasLastMonth) runningTotal(l.daily(last)) else emptyList(),
             upcoming = upcoming(rules, l.today, clock.zone),
+            budgets = BudgetCalculator.statuses(l, limits),
             breakdown = l.categorySpend(MonthRange.single(month)),
             trendMode = mode,
             trend = trend,

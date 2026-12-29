@@ -84,7 +84,7 @@ class DashboardViewModelsTest : DbTest() {
             app.hisaab.schedule.MonthlyScheduler(ctx, prefs, reminders, app.hisaab.data.repository.RecurringRepository(db, clock), clock),
             app.hisaab.notifications.Notifier(ctx, prefs),
         )
-        val vm = HomeViewModel(analytics, txns, reminders, app.hisaab.data.repository.RecurringRepository(db, clock), actions, clock)
+        val vm = HomeViewModel(analytics, txns, reminders, app.hisaab.data.repository.RecurringRepository(db, clock), app.hisaab.data.repository.BudgetRepository(db), actions, clock)
         collectors.launch { vm.state.collect {} }
         waitFor { !vm.state.value.loading && vm.state.value.recent.size == 5 }
         val ui = vm.state.value
@@ -134,7 +134,7 @@ class DashboardViewModelsTest : DbTest() {
 
     @Test fun `category and month detail read their route arguments`() {
         seed()
-        val cat = CategoryDetailViewModel(SavedStateHandle(mapOf("id" to DefaultSeed.FOOD, "month" to "2026-11")), analytics)
+        val cat = CategoryDetailViewModel(SavedStateHandle(mapOf("id" to DefaultSeed.FOOD, "month" to "2026-11")), analytics, app.hisaab.data.repository.BudgetRepository(db))
         collectors.launch { cat.state.collect {} }
         waitFor { !cat.state.value.loading }
         val st = cat.state.value.stats!!

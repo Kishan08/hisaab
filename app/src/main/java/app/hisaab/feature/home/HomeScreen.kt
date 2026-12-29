@@ -1,5 +1,9 @@
 package app.hisaab.feature.home
 
+import app.hisaab.core.model.TxnType
+import app.hisaab.domain.budgets.BudgetLevel
+import app.hisaab.feature.budgets.BudgetProgress
+import app.hisaab.feature.budgets.leftText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +95,7 @@ fun HomeScreen(
     onMonth: (YearMonth) -> Unit,
     onInsights: () -> Unit,
     onRecurring: () -> Unit,
+    onBudgets: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.state.collectAsStateWithLifecycle()
@@ -121,6 +126,7 @@ fun HomeScreen(
             if (ui.showIncomeCard) IncomeReminderTile(monthName, onAddIncome, viewModel::snoozeIncome, viewModel::dismissIncome)
 
             OverviewTiles(ui, monthName)
+            BudgetTile(ui, onBudgets)
 
             if (ui.breakdown.isNotEmpty()) BreakdownTile(ui, monthName, onInsights) { onCategory(it, ui.month) }
             if (ui.upcoming.isNotEmpty()) UpcomingTile(ui, onRecurring)
@@ -230,6 +236,44 @@ private fun ReviewButton(count: Int, onClick: () -> Unit, modifier: Modifier) {
         ) {
             Icon(Icons.Outlined.NotificationsNone, contentDescription = null, modifier = Modifier.size(20.dp))
             Text("$count to confirm", style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** What's left this month, then the categories that need attention. Only a link until a budget is set. */
+@Composable
+private fun BudgetTile(ui: HomeUiState, onBudgets: () -> Unit) {
+    if (ui.budgets.isEmpty()) {
+        TextButton(onClick = onBudgets) { Text("Set a budget") }
+        return
+    }
+    val overall = ui.budgets.firstOrNull { it.budget.categoryId == null }
+    val categories = ui.budgets.filter { it.budget.categoryId != null }
+    val attention = categories.filter { it.level != BudgetLevel.ON_TRACK }.take(3)
+    ChartCard("Budget", action = { TextButton(onClick = onBudgets) { Text("Manage") } }) {
+        if (overall != null) {
+            val perDay = overall.perDay?.let { " · about ${money(it)} a day" }.orEmpty()
+            Text(leftText(overall) + perDay, style = MaterialTheme.typography.titleMedium)
+            BudgetProgress(overall)
+        } else if (attention.isEmpty()) {
+            Text(
+                if (categories.size == 1) "Your category budget is on track" else "All ${categories.size} category budgets are on track",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        attention.forEach { s ->
+            val category = ui.lookups.category(s.budget.categoryId)
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CategoryBadge(category, TxnType.EXPENSE)
+                Column(Modifier.weight(1f)) {
+                    Text(category?.name ?: "Category", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BudgetProgress(s)
+                }
+            }
         }
     }
 }

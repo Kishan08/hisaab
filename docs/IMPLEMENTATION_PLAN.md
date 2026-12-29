@@ -29,7 +29,7 @@ Reviewed `sarim2000/pennywiseai-tracker`:
 | Rules engine (conditions + actions: set category, block, etc.) | Simpler first version: merchant→category rules learned from corrections; a full rules engine is a later option |
 | Account key `BankName‖Last4` | Accounts identified by institution + masked last 4 digits |
 | On-device LLM chat | **Out of scope.** The only model is the text recogniser for receipts (12.11, decided 2026-12-25; this replaces "no AI/ML dependency"). Everything else is heuristics |
-| Widgets, multi-currency, budgets | Later. Currency field exists from day 1 so multi-currency stays possible |
+| Widgets, multi-currency | Later (budgets: built, see 12.14). Currency field exists from day 1 so multi-currency stays possible |
 
 Hisaab differs in UI, architecture, schema, branding and parsing code.
 
@@ -571,6 +571,20 @@ Replaces the navigation described in section 6 and the tablet rail in 12.5.
 - **Daily spending** is a calendar (`SpendCalendar`) in Insights and month details. Days are shaded by rank in quarters, so one large payment doesn't wash out the rest.
 - **Shared parts** are in `core/designsystem/component`: `HeroTile`, `CardSlice`/`cardItems` (lazy rows that read as one card), `HisaabChip`, `SegmentedChoice`, `HisaabTextField`, `AddFab`, `FigureText` (amounts shrink to fit and are never cut).
 - **Chart colours** are separate from text colours (`HisaabExtendedColors.chart`). They are for marks only, as some lack the contrast for text.
+
+## 12.14 Budgets (0.8.0)
+
+- **Model** (`domain/budgets`): a monthly limit for all spending or for a top-level category. `BudgetCalculator` reads this month's
+  figures from `Ledger`, so refunds, subcategories, bill items, transfers and investments count exactly as they do elsewhere.
+  Percentages round down, so 100% always means the limit was reached. "A day" spreads what's left over the days left, today included.
+- **No history:** changing a limit applies to the current month. Past months don't show budget results.
+- **Storage:** database v7 adds `budgets`, removed with its category. One per category; `BudgetRepository.set` keeps the overall one
+  single, because SQLite's unique index allows repeated NULLs. Backup version 5.
+- **Alerts** (`BudgetAlerts`): at 80% and 100%, once a month each, only the higher when both are passed at once. `markAlerted` is a
+  single conditional UPDATE, so two checks can't both announce a level. Checked after a live SMS, a notification button, saving or
+  confirming a transaction, and the monthly tasks. Inbox scans, imports, restores and new limits mark levels without notifying.
+- **Screens:** Budgets (More and the Home card), the Home card with up to three categories at 80% or more, and the category page.
+- **Not included:** recurring payments still due this month aren't taken off what's left; alert levels are fixed.
 
 ## 13. Build & signing (no standalone Java)
 

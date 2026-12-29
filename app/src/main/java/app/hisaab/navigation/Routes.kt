@@ -1,5 +1,6 @@
 package app.hisaab.navigation
 
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.Icons
 import app.hisaab.core.designsystem.theme.CategoryTone
 import androidx.compose.material.icons.outlined.Backup
@@ -37,6 +38,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class GroupEditorRoute(val id: Long = 0)
 /** [month] "yyyy-MM" limits the totals to that month; empty means the whole group. */
 @Serializable data class GroupDetailRoute(val id: Long, val month: String = "")
+@Serializable data object BudgetsRoute
 @Serializable data object RecurringRoute
 /** Add when [id] is 0, otherwise edit. [fromTransactionId] prefills a new rule from a transaction ("Make recurring"). */
 @Serializable data class RecurringEditorRoute(val id: Long = 0, val fromTransactionId: Long = 0)
@@ -71,6 +73,7 @@ object DeepLinks {
     const val ADD_INCOME = "hisaab://add?type=INCOME"
     const val REPORT = "hisaab://report"
     const val RECURRING = "hisaab://recurring"
+    const val BUDGETS = "hisaab://budgets"
 }
 
 /** Pages with their own place in the floating bar. The rest open from the More sheet ([MoreDestination]). */
@@ -89,6 +92,7 @@ enum class MoreDestination(val route: Any, val label: String, val icon: ImageVec
     INSIGHTS(InsightsRoute, "Insights", Icons.Outlined.Insights, CategoryTone.VIOLET),
     REPORTS(ReportsRoute, "Reports", Icons.Outlined.Description, CategoryTone.PINK),
     ACCOUNTS(AccountsRoute, "Accounts", Icons.Outlined.AccountBalance, CategoryTone.BLUE),
+    BUDGETS(BudgetsRoute, "Budgets", Icons.Outlined.Savings, CategoryTone.VIOLET),
     GROUPS(GroupsRoute, "Groups", Icons.Outlined.Folder, CategoryTone.ORANGE),
     RECURRING(RecurringRoute, "Recurring", Icons.Outlined.EventRepeat, CategoryTone.GREEN),
     CATEGORIES(CategoriesRoute, "Categories", Icons.Outlined.Category, CategoryTone.YELLOW),

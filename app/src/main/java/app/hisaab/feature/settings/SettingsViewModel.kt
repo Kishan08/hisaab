@@ -45,6 +45,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { prefs.setNotificationsEnabled(enabled) }
     }
 
+    fun setBudgetAlerts(enabled: Boolean) {
+        viewModelScope.launch { prefs.setBudgetAlerts(enabled) }
+    }
+
     /** Call only after the user authenticated, so they can't lock themselves out with a lock they can't open. */
     fun setAppLock(enabled: Boolean) {
         if (enabled) lock.enabledNow() else lock.disabled()

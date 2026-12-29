@@ -1,4 +1,4 @@
-# Hisaab backup format (version 4)
+# Hisaab backup format (version 5)
 
 A backup is one UTF-8 JSON file, made from **Settings → Backup & export** and saved wherever the user picks
 (Storage Access Framework). Hisaab never uploads it anywhere.
@@ -8,11 +8,11 @@ A backup is one UTF-8 JSON file, made from **Settings → Backup & export** and 
 ```json
 {
   "format": "hisaab-backup",
-  "version": 4,
+  "version": 5,
   "createdAtMillis": 1794292200000,
   "appVersion": "0.1.0",
   "preferences": { "themeMode": "SYSTEM", "dynamicColor": false, "currency": "INR",
-                   "notificationsEnabled": true, "reminderDay": 1, "reminderMinuteOfDay": 540 },
+                   "notificationsEnabled": true, "reminderDay": 1, "reminderMinuteOfDay": 540, "budgetAlerts": true },
   "accounts":      [ { "id": 1, "name": "HDFC Savings", "type": "SAVINGS", "institution": "HDFC", "maskLast4": "4521" } ],
   "categories":    [ { "id": 1, "name": "Food & dining", "kind": "EXPENSE", "parentId": null, "icon": "restaurant", "color": "ORANGE" } ],
   "transactions":  [ { "id": 7, "type": "EXPENSE", "detail": "UPI", "amountMinor": 48600, "currency": "INR",
@@ -23,6 +23,7 @@ A backup is one UTF-8 JSON file, made from **Settings → Backup & export** and 
   "parserRules":   [],
   "reports":       [ { "yearMonth": "2026-10", "revision": 1, "isCurrent": true, "schemaVersion": 1, "payloadJson": "{...}" } ],
   "groups":        [ { "id": 3, "name": "DMart 14 Nov", "icon": "local_mall", "color": "BLUE", "isArchived": false } ],
+  "budgets":       [ { "categoryId": null, "limitMinor": 3000000 }, { "categoryId": 1, "limitMinor": 500000 } ],
   "reminders":     [ { "yearMonth": "2026-11", "dismissedAt": null, "snoozedUntil": null, "notifiedAt": 1794292200000 } ]
 }
 ```
@@ -35,6 +36,7 @@ A backup is one UTF-8 JSON file, made from **Settings → Backup & export** and 
 - **Bill items** are a transaction's optional `lines`: `name`, `kind` (ITEM | TAX | CHARGE), `amountMinor` (line total, negative
   for a discount), and optionally `quantityMilli` (thousandths: 2 pieces = `2000`) and `categoryId`. Without a `categoryId` the
   line belongs to the transaction's category, and so does any part of the amount the lines don't explain.
+- **Budgets** are monthly limits; a null `categoryId` is the limit for all spending. A limit already on the phone wins over the file's.
 - **Enums** are stored by name: `type` EXPENSE | INCOME | REFUND | TRANSFER | EXCLUDED; `status` VERIFIED | UNVERIFIED | IGNORED; and so on.
 - **Reports** keep their frozen JSON (`payloadJson`, `MonthlyReport` schema 1) byte for byte.
 - `smsMessages` (stored bank SMS: `sender`, `receivedAt`, `fingerprint`, `parseResult`, `templateId`, `body`, `rejectReason`) is filled **only in password-protected backups**; a plain backup has an empty list. Restore adds messages by fingerprint and fills in text for ones already seen. Only the last 4 digits of account numbers are kept (`maskLast4` is 1–4 digits: some SMS show only 3).
@@ -80,6 +82,7 @@ formula. The CSV is for spreadsheets only and can't be restored from.
 
 ## Version history
 
+- **5** (app 0.8.0): adds `budgets` and the `budgetAlerts` preference. Older files leave both on the phone as they are.
 - **4** (app 0.5.0): adds each transaction's optional `lines`.
 - **3** (app 0.2.0): adds `recurring`, each transaction's `recurringRuleId` and `recurringMonth`, and categories' `isInvestment`.
 - **2** (app 0.1.0): adds `groups` and each transaction's optional `groupId`. A transaction keeps its own

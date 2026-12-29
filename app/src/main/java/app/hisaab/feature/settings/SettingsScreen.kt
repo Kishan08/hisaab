@@ -84,6 +84,7 @@ fun SettingsScreen(
         general = general,
         systemNotifications = viewModel.systemNotificationsAllowed(),
         onNotifications = viewModel::setNotifications,
+        onBudgetAlerts = viewModel::setBudgetAlerts,
         onReminder = viewModel::setReminder,
         onBack = onBack,
         onAbout = onAbout,
@@ -101,6 +102,7 @@ private fun SettingsContent(
     general: GeneralPrefs,
     systemNotifications: Boolean,
     onNotifications: (Boolean) -> Unit,
+    onBudgetAlerts: (Boolean) -> Unit,
     onReminder: (day: Int, minuteOfDay: Int) -> Unit,
     onBack: () -> Unit,
     onAbout: () -> Unit,
@@ -153,7 +155,7 @@ private fun SettingsContent(
                 }
             }
 
-            RemindersTile(general, systemNotifications, onNotifications, onReminder)
+            RemindersTile(general, systemNotifications, onNotifications, onBudgetAlerts, onReminder)
 
             security()
 
@@ -194,6 +196,7 @@ private fun RemindersTile(
     general: GeneralPrefs,
     systemNotifications: Boolean,
     onNotifications: (Boolean) -> Unit,
+    onBudgetAlerts: (Boolean) -> Unit,
     onReminder: (day: Int, minuteOfDay: Int) -> Unit,
 ) {
     var pickTime by remember { mutableStateOf(false) }
@@ -215,13 +218,34 @@ private fun RemindersTile(
             Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 16.dp)) {
                 Text("Notifications", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    if (systemNotifications) "Detected transactions, income reminder, monthly report"
+                    if (systemNotifications) "Detected transactions, income reminder, monthly report, budgets"
                     else "Notifications are turned off for Hisaab in Android settings. The home screen card still reminds you.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Switch(checked = general.notificationsEnabled, onCheckedChange = null)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = general.budgetAlerts,
+                    enabled = general.notificationsEnabled,
+                    role = Role.Switch,
+                    onValueChange = onBudgetAlerts,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(top = 8.dp, bottom = 8.dp, end = 16.dp)) {
+                Text("Budget alerts", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "When a budget is 80% used, and when its limit is reached",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = general.budgetAlerts, onCheckedChange = null, enabled = general.notificationsEnabled)
         }
         Text(
             "Income reminder",
