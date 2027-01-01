@@ -1,8 +1,8 @@
 [versions]
-agp = "8.11.1"
-kotlin = "2.2.0"
-ksp = "2.2.0-2.0.2"
-hilt = "2.57.1"
+agp = "9.5.3"
+kotlin = "2.5.0"
+ksp = "2.3.16"
+hilt = "2.61"
 hiltNavigationCompose = "1.2.0"
 composeBom = "2025.06.01"
 coreKtx = "1.16.0"
